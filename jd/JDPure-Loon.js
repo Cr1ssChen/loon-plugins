@@ -684,8 +684,8 @@ async function jdpurePrice(isCapture, productId) {
     }
   }
 
-  const block = '<section id="jdpure-price" style="padding:12px;font:14px -apple-system,sans-serif">' +
-    '<h2 style="font-size:16px;margin:0 0 8px">慢慢买历史价格</h2>' + section + '</section>';
+  const block = priceStyles() + '<section id="jdpure-price" aria-labelledby="jdpure-price-title">' +
+    '<h2 id="jdpure-price-title">慢慢买历史价格</h2>' + section + '</section>';
   return { body: body.replace(/<body\b[^>]*>/i, (tag) => tag + block) };
 
   function readForm(body) {
@@ -742,33 +742,175 @@ async function jdpurePrice(isCapture, productId) {
     if (!Array.isArray(details)) throw new Error("Missing price details");
     const entries = details.filter((item) => item && !["常购价格", "历史最高价"].includes(item.Name));
     if (!entries.length) return '<p>慢慢买暂无此商品的历史价格。</p>';
-    const rows = entries.map(({ Name, Date: date, Price, Difference }) =>
-      "<tr>" + [Name, date, Price, Difference].map((value) => "<td>" + escapeHtml(value) + "</td>").join("") + "</tr>"
+    const plotted = entries.map((item) => {
+      const current = item.Name === "当前到手价";
+      const dateText = String(item.Date || "").match(/^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?=\D|$)/);
+      const date = current ? new Date() : dateText ? new Date(+dateText[1], +dateText[2] - 1, +dateText[3]) : new Date(String(item.Date || ""));
+      const time = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+      const price = Number.parseFloat(String(item.Price ?? "").replace(/[￥¥,\s]/g, ""));
+      return { item, time, price, current };
+    });
+    const rows = plotted.map(({ item, time }) =>
+      "<tr>" + [item.Name, Number.isFinite(time) ? formatDay(time) : item.Date, item.Price, item.Difference]
+        .map((value) => "<td>" + escapeHtml(value) + "</td>").join("") + "</tr>"
     ).join("");
-    const points = entries.map((item) => {
-      const date = item.Name === "当前到手价" ? new Date().toISOString().slice(0, 10) : String(item.Date || "");
-      const price = Number.parseFloat(String(item.Price || "").replace(/[￥¥,\s]/g, ""));
-      return { date, time: new Date(date.replace(/-/g, "/")).getTime(), price };
-    }).filter(({ time, price }) => Number.isFinite(time) && Number.isFinite(price))
+    const points = plotted.filter(({ time, price }) => Number.isFinite(time) && Number.isFinite(price) && price >= 0)
       .sort((first, second) => first.time - second.time);
-    return (points.length > 1 ? drawChart(points) : "") +
-      '<table style="width:100%;border-spacing:4px;text-align:left">' +
+    return (points.length ? drawChart(points) : "") + '<table>' +
       "<thead><tr><th>价格类型</th><th>日期</th><th>价格</th><th>变化</th></tr></thead><tbody>" +
       rows + "</tbody></table>";
   }
 
+  function formatDay(time) {
+    return new Date(time).toISOString().slice(0, 10);
+  }
+
+  function priceStyles() {
+    return `<style>
+      #jdpure-price{--surface:#fff;--subtle:#f6f7f9;--line:#e4e7ec;--ink:#161b26;--muted:#545e70;--accent:#c52639;
+        box-sizing:border-box;margin:12px 10px;padding:14px;border:1px solid var(--line);border-radius:16px;
+        background:var(--surface);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,sans-serif}
+      #jdpure-price h2{margin:0 0 10px;color:var(--ink);font-size:16px;font-weight:650}
+      #jdpure-price p{margin:6px 0;color:var(--muted)}
+      #jdpure-price .jdpure-price-overview{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 9px}
+      #jdpure-price .jdpure-price-overview strong{color:var(--accent);font-size:25px;font-variant-numeric:tabular-nums}
+      #jdpure-price .jdpure-price-overview span{color:var(--muted);font-size:12px}
+      #jdpure-price .jdpure-price-scroll{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;
+        background:var(--subtle);-webkit-overflow-scrolling:touch}
+      #jdpure-price canvas{display:block;max-width:none}
+      #jdpure-price .jdpure-price-range{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:space-between;
+        margin:6px 0 12px;font-size:11px;font-variant-numeric:tabular-nums}
+      #jdpure-price table{width:100%;border-collapse:collapse;color:var(--ink);font-size:12px;text-align:left}
+      #jdpure-price th,#jdpure-price td{padding:7px 3px;border-bottom:1px solid var(--line)}
+      #jdpure-price th{color:var(--muted);font-weight:600}
+      #jdpure-price td:nth-child(3){font-weight:650;font-variant-numeric:tabular-nums}
+      #jdpure-price th:nth-child(n+3),#jdpure-price td:nth-child(n+3){text-align:right}
+      @media (prefers-color-scheme:dark){
+        #jdpure-price{--surface:#1c1f27;--subtle:#161920;--line:#333945;--ink:#f1f3f7;--muted:#b0b9c9;--accent:#ff7785}
+      }
+    </style>`;
+  }
+
   function drawChart(points) {
     const data = JSON.stringify(points.map(({ time, price }) => [time, price]));
-    return '<canvas id="jdpure-price-chart" width="600" height="240" style="display:block;width:100%;height:auto"></canvas>' +
-      '<script>(function(){' +
-      'var points=' + data + ';var c=document.getElementById("jdpure-price-chart"),g=c.getContext("2d");if(!g)return;' +
-      'var prices=points.map(function(p){return p[1]}),lo=Math.min.apply(null,prices),hi=Math.max.apply(null,prices);' +
-      'var first=points[0][0],last=points[points.length-1][0];g.strokeStyle="#e1251b";g.lineWidth=4;g.beginPath();' +
-      'var coords=points.map(function(p,i){var x=12+576*(first===last?i/(points.length-1):(p[0]-first)/(last-first));' +
-      'var y=194-156*(hi===lo?0.5:(p[1]-lo)/(hi-lo));if(i)g.lineTo(x,y);else g.moveTo(x,y);return [x,y]});g.stroke();' +
-      'g.fillStyle=g.strokeStyle;coords.forEach(function(p){g.beginPath();g.arc(p[0],p[1],5,0,Math.PI*2);g.fill()});' +
-      'g.font="22px sans-serif";g.fillText("¥"+hi,12,24);if(hi!==lo)g.fillText("¥"+lo,12,232);' +
-      '})();</script>';
+    const first = formatDay(points[0].time);
+    const latest = points[points.length - 1];
+    const last = formatDay(latest.time);
+    const featured = points.find(({ current }) => current) || latest;
+    const amount = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(featured.price);
+    const overview = '<p class="jdpure-price-overview"><strong>¥' + amount + '</strong><span>' +
+      (featured.current ? "当前到手价" : "最近记录 · " + last) + "</span></p>";
+    const caption = '<p class="jdpure-price-range"><span>' + (first === last ? first : first + " 至 " + last) +
+      '</span><span id="jdpure-price-scroll-hint" hidden>左右滑动查看日期</span></p>';
+    return overview + '<div class="jdpure-price-scroll" id="jdpure-price-scroll" tabindex="0" aria-label="历史价格时间轴">' +
+      '<canvas id="jdpure-price-chart" role="img" aria-label="慢慢买历史价格折线图"></canvas></div>' + caption +
+      '<script>(' + renderChart.toString() + ')(' + data + ');</script>';
+  }
+
+  function renderChart(points) {
+    const scroller = document.getElementById("jdpure-price-scroll");
+    const canvas = document.getElementById("jdpure-price-chart");
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    const day = 86400000;
+    const first = points[0][0];
+    const last = points[points.length - 1][0];
+    const span = last - first;
+    const viewport = scroller.clientWidth;
+    const width = Math.max(viewport, span ? Math.min(1200, 720 + Math.round(span / day)) : 280);
+    const height = 222;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    context.scale(pixelRatio, pixelRatio);
+
+    const left = 62, right = width - 62, top = 20, bottom = height - 36;
+    const prices = points.map((point) => point[1]);
+    const minimum = Math.min(...prices);
+    const maximum = Math.max(...prices);
+    const spread = maximum - minimum || Math.max(maximum * 0.1, 1);
+    const increment = spread / 4;
+    const unit = Math.pow(10, Math.floor(Math.log10(increment)));
+    const step = [1, 2, 5, 10].find((scale) => scale * unit >= increment) * unit;
+    const low = Math.max(0, Math.floor((minimum - step * 0.45) / step) * step);
+    const high = Math.ceil((maximum + step * 0.45) / step) * step;
+    const toX = (time) => span ? left + (time - first) / span * (right - left) : (left + right) / 2;
+    const toY = (price) => bottom - (price - low) / (high - low) * (bottom - top);
+    const styles = getComputedStyle(document.getElementById("jdpure-price"));
+    const color = (name) => styles.getPropertyValue(name).trim();
+    const accent = color("--accent");
+    const label = color("--muted");
+    const priceLabel = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 2 });
+    context.font = '11px -apple-system, sans-serif';
+    context.strokeStyle = color("--line");
+    context.fillStyle = label;
+    context.textBaseline = "middle";
+    const tickCount = Math.round((high - low) / step);
+    for (let index = 0; index <= tickCount; index++) {
+      const value = low + index * step;
+      const y = toY(value);
+      context.beginPath();
+      context.moveTo(left, y);
+      context.lineTo(right, y);
+      context.stroke();
+      context.textAlign = "right";
+      context.fillText("¥" + priceLabel.format(value), left - 7, y);
+      context.textAlign = "left";
+      context.fillText("¥" + priceLabel.format(value), right + 7, y);
+    }
+
+    // 日期间隔按实际时间分布，首尾日期始终保留。
+    const intervals = span ? Math.min(Math.round(span / day), Math.max(1, Math.floor((right - left) / 98))) : 0;
+    context.textAlign = "center";
+    for (let index = 0; index <= intervals; index++) {
+      const time = intervals ? first + Math.round(span / day * index / intervals) * day : first;
+      const x = toX(time);
+      context.beginPath();
+      context.moveTo(x, top);
+      context.lineTo(x, bottom);
+      context.stroke();
+      context.fillText(new Date(time).toISOString().slice(0, 10), x, bottom + 18);
+    }
+
+    const coords = points.map(([time, price]) => [toX(time), toY(price)]);
+    const drawLine = () => {
+      context.moveTo(coords[0][0], coords[0][1]);
+      for (const [x, y] of coords.slice(1)) context.lineTo(x, y);
+    };
+    if (coords.length > 1) {
+      const fill = context.createLinearGradient(0, top, 0, bottom);
+      fill.addColorStop(0, accent + "35");
+      fill.addColorStop(1, accent + "04");
+      context.beginPath();
+      drawLine();
+      context.lineTo(coords[coords.length - 1][0], bottom);
+      context.lineTo(coords[0][0], bottom);
+      context.closePath();
+      context.fillStyle = fill;
+      context.fill();
+      context.beginPath();
+      drawLine();
+      context.strokeStyle = accent;
+      context.lineWidth = 2.5;
+      context.lineJoin = "round";
+      context.stroke();
+    }
+    for (const [x, y] of coords) {
+      context.beginPath();
+      context.arc(x, y, 3.2, 0, Math.PI * 2);
+      context.fillStyle = color("--surface");
+      context.fill();
+      context.strokeStyle = accent;
+      context.lineWidth = 1.5;
+      context.stroke();
+    }
+    if (width > viewport) {
+      document.getElementById("jdpure-price-scroll-hint").hidden = false;
+      scroller.scrollLeft = scroller.scrollWidth - viewport;
+    }
   }
 
   function escapeHtml(value) {
