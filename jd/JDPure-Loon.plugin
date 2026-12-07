@@ -1,6 +1,7 @@
 #!name = 京东去广告与界面极致精简
-#!desc = 移植 JDPure v19，清理京东和京东外卖的指定广告与界面元素，并隐藏商品页直播讲解、拦截直播详情和拉流。特价、新品和钱包可在 Loon 插件设置或京东「我的 → 设置 → 去广告设置」中调整。
+#!desc = 移植 JDPure v19，清理京东和京东外卖的指定广告与界面元素，并隐藏商品页直播讲解、拦截直播详情和拉流。价格趋势页可打开慢慢买查看历史价格。特价、新品和钱包可在 Loon 插件设置或京东「我的 → 设置 → 去广告设置」中调整。
 #!author = Hey-sayiwanna
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/22/1f/53221f38-119f-2d37-6bef-b1c9ee47b1d9/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules/blob/main/JDPure.sgmodule
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(983)
@@ -12,6 +13,7 @@
 top_keep_tejia = switch,true,tag=首页顶栏保留特价
 top_keep_new = switch,false,tag=首页顶栏保留新品
 keep_wallet = switch,false,tag=我的页面保留钱包
+manmanbuy_history = switch,true,tag=慢慢买历史价格入口
 
 [Rule]
 AND,((DOMAIN,api.m.jd.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
@@ -60,6 +62,9 @@ DOMAIN-SUFFIX,jkcsjd.com,DIRECT
 DOMAIN-SUFFIX,jingxi.com,DIRECT
 
 [Rewrite]
+# 在京东原生价格页显示慢慢买链接，只传入当前商品的公开链接。
+response if ${manmanbuy_history} == true && ${url} ~= /^https:\/\/in\.m\.jd\.com\/product\/graphext\/(\d+)\.html(?:\?|$)/i as sku && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^text\/html(?:\s*;|$)/i then response.body.replace(/(<body\b[^>]*>)/i, "$1<a href=\"https://tool.manmanbuy.com/HistoryLowest.aspx?url=https%3A%2F%2Fitem.jd.com%2F${sku.1}.html\" style=\"display:block;padding:10px 12px;color:#b91c1c;background:#fff5f5;text-align:center;font-size:14px\">慢慢买 · 查看历史价格</a>")
+
 request if ${url} ~= /^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\// then request.header.del(["j-e-c", "j-e-h", "available-dictionary"])
 
 # 商品页直播详情与直播讲解
@@ -90,4 +95,4 @@ request if ${url} ~= /^https?:\/\/pro\.m\.jd\.com\/jdpure\// then script("https:
 response if ${url} ~= /^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\// then script("https://raw.githubusercontent.com/Cr1ssChen/loon-plugins/main/jd/JDPure-Loon.js", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=8, requires_body=true, tag="JDPure-H5"
 
 [Mitm]
-hostname = api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, sh.jd.com, ccc-x.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com
+hostname = api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, sh.jd.com, ccc-x.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com, in.m.jd.com
