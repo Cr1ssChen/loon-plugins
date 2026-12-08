@@ -1,0 +1,21 @@
+#!name=澎湃新闻
+#!desc=拦截澎湃新闻的广告投放、图片广告和广告监测请求。
+#!author=奶思
+#!category=奶思的模块
+#!homepage=https://github.com/fmz200/wool_scripts
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a5/1c/f2/a51cf2ae-9dd5-80c0-9087-f01af7213ca8/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/256x256bb.png
+
+# Surge 原模块 https://son.zhiaon.top/m/thepapernews.sgmodule
+
+[Rule]
+DOMAIN,admonitor.thepaper.cn,REJECT
+DOMAIN,adpai.thepaper.cn,REJECT
+DOMAIN,imgadpai.thepaper.cn,REJECT
+DOMAIN-SUFFIX,ad.thepaper.cn,REJECT
+DOMAIN-SUFFIX,imgad.thepaper.cn,REJECT
+
+[Rewrite]
+^https?:\/\/adpai\.thepaper\.cn\/.+&ad= reject
+
+[MITM]
+hostname = adpai.thepaper.cn
