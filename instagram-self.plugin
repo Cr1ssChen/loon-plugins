@@ -1,0 +1,17 @@
+#!name=Instagram
+#!desc=清理 Instagram 网页 Feed、探索页和 Reels 的广告对象，并拦截 fbcdn.net 上的 netseer-ipaddr-assoc 辅助探测。原生 iOS App 主链路使用证书钉扎，网页脚本仅处理 www.instagram.com。
+#!author=mulanshan
+#!category=海外净化
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/74/e2/c2/74e2c225-72f6-7f03-8348-7170809c3e88/Prod-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/256x256bb.png
+
+# Surge 原模块 https://son.zhiaon.top/m/instagram-self.sgmodule
+
+[Rule]
+AND,((DOMAIN-KEYWORD,netseer-ipaddr-assoc),(DOMAIN-SUFFIX,fbcdn.net)),REJECT
+AND,((PROTOCOL,QUIC),(DOMAIN,www.instagram.com)),REJECT
+
+[Script]
+http-response ^https:\/\/www\.instagram\.com\/(?:api\/graphql\/?|graphql\/query\/?|api\/v1\/(?:feed\/|discover\/|clips\/)).*$ script-path=https://raw.githubusercontent.com/mulanshan/surge/surge-self-v2026.11.25/rewrite/Surge/scripts/instagram/instagram-self.response.js?v=20261125-1,requires-body=true,tag=instagram.self.web.response
+
+[MITM]
+hostname = www.instagram.com
