@@ -1,33 +1,28 @@
 #!name=高德地图
-#!desc=某些APP要清除缓存或者重新安装拦截广告才会生效！
-#!author=奶思
-#!category=奶思的模块
-#!homepage=https://github.com/fmz200/wool_scripts
+#!desc=清理开屏、消息盒子、首页推荐和搜索热词中的广告，覆盖 m5、m5-zb、m5-x 和 m6。
+#!author=mulanshan
+#!category=国内净化
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/b6/cd/e3/b6cde33e-2cb4-10b4-293d-62f67f7ac271/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.png
 
-# Surge 原模块 https://son.zhiaon.top/m/autonavi.sgmodule
+# Surge 原模块 https://son.zhiaon.top/m/amap-self.sgmodule
 
 [Rule]
-DOMAIN-SUFFIX,adiu.amap.com,REJECT
-DOMAIN,aboard.apilocate.amap.com,REJECT
-DOMAIN,apiinit.amap.com,REJECT
-DOMAIN,icloud-amap.com,REJECT
-DOMAIN,logs.amap.com,REJECT
-DOMAIN-SUFFIX,dualstack-logs.amap.com,REJECT
-DOMAIN-SUFFIX,logs.amap.com,REJECT
-DOMAIN-SUFFIX,optimus-ads.amap.com,REJECT
-DOMAIN-SUFFIX,page.amap.com,REJECT
-DOMAIN,optimus-ads.amap.com,REJECT
-DOMAIN,optimus-ads.amap.com.w.alikunlun.com,REJECT
-DOMAIN-SUFFIX,shouji.sougou.com,REJECT
-DOMAIN,u51.me,REJECT
-DOMAIN-SUFFIX,u51.me,REJECT
+DOMAIN,adashx.ut.amap.com,REJECT
+AND,((DOMAIN,amdc.m.taobao.com),(USER-AGENT,AMap*)),REJECT
+# 高德 MITM 主机的 QUIC 流量回退到可解密的 HTTPS。
+AND,((PROTOCOL,QUIC),(OR,((DOMAIN,m5.amap.com),(DOMAIN,m5-zb.amap.com),(DOMAIN,m5-x.amap.com),(DOMAIN,m6.amap.com),(DOMAIN,awaken.amap.com)))),REJECT
 
 [Rewrite]
-^https?:\/\/m5\.amap\.com\/ws\/valueadded\/ reject
-^https?:\/\/amap-aos-info-nogw\.amap\.com\/ws\/aos\/alimama\/splash_screen_rt reject
-^https?:\/\/m5\.amap\.com\/ws\/shield\/dsp\/app\/startup\/init\? reject-dict
-^https?:\/\/optimus-ads\.amap\.com\/uploadimg\/[a-zA-Z0-9]+.gif reject-200
+^https?:\/\/(?:m5|m5-zb|m5-x|m6)\.amap\.com\/+ws\/asa\/ads_attribution(?:\?.*)?$ reject-dict
+^https?:\/\/(?:m5|m5-zb|m5-x|m6)\.amap\.com\/+ws\/shield\/scene\/recommend(?:\?.*)?$ reject-dict
+^https?:\/\/(?:m5|m5-zb|m5-x|m6)\.amap\.com\/+ws\/boss\/order_web\/\w{8}_information(?:\?.*)?$ reject-200
+^https?:\/\/(?:m5|m5-zb|m5-x|m6)\.amap\.com\/uploadimg\/\w+\.gif(?:\?.*)?$ reject-200
+^https?:\/\/awaken\.amap\.com\/+ws\/h5_log(?:\?.*)?$ reject-dict
+^https?:\/\/(?:m5|m5-zb|m5-x|m6)\.amap\.com\/+ws\/shield\/(?:alc\/collect|amapstream\/upload)(?:\?.*)?$ reject-dict
+
+[Script]
+# 仓库发布后，可将 script-path 换成 scripts/autonavi.js 的公开 Raw 地址。
+http-response ^https?:\/\/(?:m5|m5-zb|m5-x|m6)\.amap\.com\/+ws\/(?:(?:valueadded|aos)\/alimama\/splash_screen(?:_rt)?|msgbox\/pull|message\/notice\/list|faas\/amap-navigation\/main-page|shield\/dsp\/profile\/index\/nodefaas|shield\/search\/new_hotword|shield\/frogserver\/afootprint)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/mulanshan/surge/surge-self-v2026.11.25/rewrite/Surge/scripts/amap/amap-self.response.js?v=20261125-1,requires-body=true,tag=amap.self.response
 
 [MITM]
-hostname = m*.amap.com, optimus-ads.amap.com, amap-aos-info-nogw.amap.com
+hostname = m5.amap.com, m5-zb.amap.com, m5-x.amap.com, m6.amap.com, awaken.amap.com
