@@ -6,7 +6,6 @@
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e5/51/b5/e551b5e4-98be-badb-0e25-838d2868ebb2/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/256x256bb.png
 #!date=2026-12-09
 
-# Surge 原模块 https://son.zhiaon.top/m/zhihu-2.sgmodule
 
 [Rule]
 USER-AGENT,AVOS*,REJECT
