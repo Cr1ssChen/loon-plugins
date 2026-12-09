@@ -13,9 +13,3 @@ DOMAIN,adpai.thepaper.cn,REJECT
 DOMAIN,imgadpai.thepaper.cn,REJECT
 DOMAIN-SUFFIX,ad.thepaper.cn,REJECT
 DOMAIN-SUFFIX,imgad.thepaper.cn,REJECT
-
-[Rewrite]
-^https?:\/\/adpai\.thepaper\.cn\/.+&ad= reject
-
-[MITM]
-hostname = adpai.thepaper.cn
