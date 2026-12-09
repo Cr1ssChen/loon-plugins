@@ -1,13 +1,14 @@
-#!name = 京东
-#!desc = 移植 JDPure v19，清理京东和京东外卖的指定广告与界面元素，并隐藏商品页直播讲解、拦截直播详情和拉流。首次捕获慢慢买认证后，可在京东价格趋势页直接查看历史价格。特价、新品和钱包可在 Loon 插件设置或京东「我的 → 设置 → 去广告设置」中调整。
-#!author = Hey-sayiwanna
-#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/22/1f/53221f38-119f-2d37-6bef-b1c9ee47b1d9/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg
-#!homepage = https://github.com/Hey-sayiwanna/Surge-Modules/blob/main/JDPure.sgmodule
-#!system = iOS,iPadOS
-#!loon_version = 3.5.1(983)
-#!date = 2026-12-07
-#!tag = 去广告,京东
-#!type = normal
+#!name=京东
+#!desc=移植 JDPure v19，清理京东和京东外卖的指定广告与界面元素，并隐藏商品页直播讲解、拦截直播详情和拉流。首次捕获慢慢买认证后，可在京东价格趋势页直接查看历史价格。特价、新品和钱包可在 Loon 插件设置或京东「我的 → 设置 → 去广告设置」中调整。
+#!category=去广告
+#!author=Hey-sayiwanna, LeBrun404
+#!homepage=https://github.com/Hey-sayiwanna/Surge-Modules/blob/main/JDPure.sgmodule
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/22/1f/53221f38-119f-2d37-6bef-b1c9ee47b1d9/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg
+#!date=2026-12-09
+#!system=iOS,iPadOS
+#!loon_version=3.5.1(983)
+#!tag=去广告,京东
+#!type=normal
 
 [Argument]
 top_keep_tejia = switch,true,tag=首页顶栏保留特价
