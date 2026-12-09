@@ -5,10 +5,7 @@
 #!homepage=https://github.com/ZenmoFeiShi/Qx/blob/main/MT.snippet
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a6/68/b8/a668b818-d8c7-937a-64d2-dde4399b7a2a/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-85-220.png/100x100bb.jpg
 #!date=2026-12-09
-#!system=iOS,iPadOS
-#!loon_version=3.5.1(983)
-#!tag=去广告,美团
-#!type=normal
+
 
 # 美团原配套脚本 https://github.com/ZenmoFeiShi/Qx/blob/main/MT.js
 # n4bix 的 Loon 参考版 https://github.com/n4bix/Loon/blob/main/Plugins/MT-Clean.plugin
