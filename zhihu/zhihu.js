@@ -10,21 +10,12 @@
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return $done({});
     const original = JSON.stringify(obj);
 
-    if (/^https:\/\/(?:api|page-info)\.zhihu\.com\/articles\/v\d+\/\d+\/?(?:\?|$)/.test(url)) {
-      // 可莉：移除文章的底部商业模块。
-      delete obj.third_business;
-      delete obj.ad_info;
-      // 可莉：文章末尾的相关圈子由 ring_info 提供。
-      delete obj.ring_info;
-    } else if (/^https:\/\/(?:api|page-info)\.zhihu\.com\/answers\/v\d+\/\d+\/?(?:\?|$)/.test(url)) {
-      delete obj.ring_info;
-      const business = obj.third_business;
-      if (business && typeof business === "object") {
-        // ddgksf2013：回答底部的相关圈子也会出现在 third_business.ring。
-        delete business.ring;
-        if (business.related_queries?.queries?.length > 0) {
-          business.related_queries.queries = [];
-        }
+    const detail = url.match(/^https:\/\/(?:api|page-info)\.zhihu\.com\/(answers|articles|pins)\/v\d+\/\d+\/?(?:\?|$)/);
+    if (detail) {
+      cleanContentDetail(obj, detail[1]);
+    } else if (/^https:\/\/api\.zhihu\.com\/search_v\d+\/?(?:\?|$)/.test(url)) {
+      if (Array.isArray(obj.data)) {
+        obj.data = obj.data.filter(item => !isFeedPromotion(item));
       }
     } else if (/^https:\/\/api\.zhihu\.com\/people\/(?:self|homepage_entry_v\d+)\/?(?:\?|$)/.test(url)) {
       // RedCognitio：个人主页分别通过 vip_info 和 kvip_info 下发两个会员入口。
@@ -105,8 +96,8 @@
         obj.selected_sections = obj.selected_sections.filter((i) => ["recommend", "section"]?.includes(i?.tab_type));
       }
     } else if (url.includes("/moments_v3")) {
-      if (obj?.data?.length > 0) {
-        obj.data = obj.data.filter((i) => !i?.title?.includes("为您推荐"));
+      if (Array.isArray(obj.data)) {
+        obj.data = obj.data.filter(item => !item?.title?.includes("为您推荐") && !isFeedPromotion(item));
       }
     } else if (url.includes("/next-bff")) {
       if (obj?.data?.length > 0) {
@@ -144,7 +135,7 @@
       if (obj.data && typeof obj.data === "object") delete obj.data.ad_info;
       delete obj.query_info;
       if (obj?.data?.length > 0) {
-        obj.data = obj.data.filter((i) => !i?.target?.answer_type?.includes("paid"));
+        obj.data = obj.data.filter(item => !isFeedPromotion(item));
       }
     } else if (url.includes("/root/tab")) {
       // 首页一级标签 白名单
@@ -176,6 +167,30 @@
     return $done({});
   }
 
+  function cleanContentDetail(obj, kind) {
+    // 可莉处理三种详情的 ring_info，ddgksf2013 额外定位了 third_business.ring。
+    delete obj.ring_info;
+    if (kind === "articles") {
+      delete obj.third_business;
+      delete obj.ad_info;
+    } else if (obj.third_business && typeof obj.third_business === "object") {
+      delete obj.third_business.ring;
+      if (kind === "answers" && obj.third_business.related_queries?.queries?.length > 0) {
+        obj.third_business.related_queries.queries = [];
+      }
+    }
+
+    // ZhiFlow 确认 free_column_card 是正文末尾的专栏入口。
+    for (const content of [obj.structured_content, obj.structured_content_vip]) {
+      if (!Array.isArray(content?.segments)) continue;
+      content.segments = content.segments.filter(segment => {
+        if (segment?.type !== "card") return true;
+        const type = segment.card?.card_type || segment.subtype;
+        return !/^(?:free_column_card|ad_creative|ad_card|advert_card|commercial_card|promotion_card)$/i.test(type || "");
+      });
+    }
+  }
+
   function removeProfilePromotions(node) {
     const hidden = ["会员好礼", "付费咨询"];
     for (const [key, value] of Object.entries(node)) {
@@ -202,27 +217,9 @@
         .filter(id => (typeof id === "string" && id !== "") || typeof id === "number")
         .map(id => String(exactNumber(id)));
     };
-    const isAd = item => {
-      const extra = item?.extra;
-      const content = item?.unify_content;
-      const biz = asObject(content?.biz_ext);
-      const rec = asObject(content?.rec);
-      const card = item?.common_card;
-      // RUCU6 的广告和盐选标记取自卡片标签，不检查文章标题或正文。
-      const markedAd = hasCardBadge(card?.footline?.elements, /^(?:广告|商业推广|赞助广告)$/);
-      const markedSelection = hasCardBadge(card?.feed_content?.source_line?.elements,
-        /^(?:(?:知乎)?[盐严]选(?:会员|推荐|专栏|故事|内容|好文|精选|推广)?|会员推荐)(?:$|[\s·｜|])/);
-      const legacySelectionIcon = Array.isArray(card?.footline?.elements) && card.footline.elements.some(element =>
-        element?.icon?.image_url === "https://pic2.zhimg.com/80/v2-c46fc8ec4c4e9ffc8f846ae0d8158a80_1440w.png");
-      return markedAd || markedSelection || legacySelectionIcon ||
-        item?.type === "feed_advert" || hasPromotion(extra?.promotion) || hasPromotion(biz.promotion) ||
-        asObject(extra?.business_ext_map).deliver_type === "ZPlus" || rec.deliver_type === "ZPlus" ||
-        rec.source_type === "TS_SOURCE_EXTRA_PROMOTION" ||
-        (Array.isArray(content?.tags) && content.tags.some(tag => tag?.code === "commercial_content_plugin_ad_tag"));
-    };
     const adIds = new Set();
     const candidates = new Map(listKeys.map(key => [key, obj[key].map(item => {
-      const ad = isAd(item);
+      const ad = isFeedPromotion(item);
       const keys = ids(item);
       if (ad) keys.forEach(id => adIds.add(id));
       return { item, ad, keys };
@@ -239,16 +236,58 @@
             const videoID = item.extra?.type === "zvideo" ? getUrlParamValue(video?.customized_page_url, "videoID") : undefined;
             if (video && videoID) video.id = videoID;
           } else if (typeof item.type === "string" && item.type.includes("aggregation_card")) continue;
-          else if (item.type === "market_card") {
-            const video = item.fields?.body?.video;
-            const videoID = getUrlParamValue(item.fields?.header?.url, "videoID");
-            if (video?.id && videoID) video.id = videoID;
-          }
+        }
+        if (Array.isArray(item?.children)) {
+          // 可莉：推荐流中只删除圈子组件，保留所在的普通内容卡。
+          item.children = item.children.filter(child => child?.id !== "ring");
         }
         next.push(item);
       }
       obj[key] = next;
     }
+  }
+
+  function isFeedPromotion(item) {
+    const extra = item?.extra;
+    const content = item?.unify_content;
+    const biz = asObject(content?.biz_ext);
+    const rec = asObject(content?.rec);
+    const legacyBiz = asObject(extra?.business_ext_map);
+    const card = item?.common_card;
+    // RUCU6 的广告和盐选标记取自卡片标签，不检查文章标题或正文。
+    const markedAd = hasCardBadge(card?.footline?.elements, /^(?:广告|商业推广|赞助广告)$/);
+    const markedSelection = hasCardBadge(card?.feed_content?.source_line?.elements,
+      /^(?:(?:知乎)?[盐严]选(?:会员|推荐|专栏|故事|内容|好文|精选|推广)?|会员推荐)(?:$|[\s·｜|])/);
+    const legacySelectionIcon = Array.isArray(card?.footline?.elements) && card.footline.elements.some(element =>
+      element?.icon?.image_url === "https://pic2.zhimg.com/80/v2-c46fc8ec4c4e9ffc8f846ae0d8158a80_1440w.png");
+    const commercial = asObject(rec.RetrievalInfo).commercial_promotion_rpc_extra;
+    const adType = /^(?:ad|feed_advert|short_advert|externalad|AdCard|ZhiPlusCard|BusinessCard|MarketCard|market_card|RecommendedProductsCard)$/i;
+    if (markedAd || [item?.type, item?.object?.type].some(type => adType.test(type || "")) ||
+        hasPromotion(extra?.promotion) || hasPromotion(biz.promotion) || hasPromotion(commercial) ||
+        [legacyBiz.deliver_type, biz.deliver_type, rec.deliver_type].includes("ZPlus") ||
+        rec.source_type === "TS_SOURCE_EXTRA_PROMOTION" ||
+        (Array.isArray(content?.tags) && content.tags.some(tag => tag?.code === "commercial_content_plugin_ad_tag"))) return true;
+
+    // 哲也和 RedCognitio 的明确付费标记，保留已购和免费内容。
+    const target = item?.target || item?.object || item?.answer || content?.content_info || item || {};
+    const paid = asObject(target.paid_info || item?.paid_info);
+    if (target.is_free === true || target.has_purchased === true || target.is_purchased === true ||
+        item?.is_free === true || item?.has_purchased === true || item?.is_purchased === true ||
+        paid.has_purchased === true) return false;
+    return markedSelection || legacySelectionIcon || extra?.type === "SvipActivity" ||
+      [legacyBiz.deliver_type, biz.deliver_type, rec.deliver_type].some(type => /^paid$/i.test(type || "")) ||
+      [legacyBiz.contentType, legacyBiz.content_type, content?.content_info?.content_type].some(type => /^KM_PAID_CONTENT$/i.test(type || "")) ||
+      /^paid(?:_|$)/i.test(target.answer_type || "") ||
+      target.label_info?.type === "purchase_required" ||
+      (item?.type === "knowledge_ad" && (target.card_type === "knowledge_vip" ||
+        /^(?:album_paid_column|paid_column_chapter)$/.test(target.commodity_type || ""))) ||
+      [item?.url, target.url, item?.action?.parameter].some(isPaidShareLink);
+  }
+
+  function isPaidShareLink(value) {
+    if (typeof value !== "string") return false;
+    try { value = decodeURIComponent(value); } catch (_) {}
+    return /^(?:route_url=)?https:\/\/oia\.zhihu\.com\/km_paid_content\/share(?:[/?#]|$)/i.test(value);
   }
 
   function hasCardBadge(elements, pattern) {
@@ -266,8 +305,10 @@
   }
 
   function hasPromotion(value) {
-    if (typeof value === "string") return !/^(?:|null|\{\}|\[\])$/i.test(value.trim());
-    return Object.keys(asObject(value)).length > 0;
+    if (typeof value === "string" && /^(?:|null|false|\{\}|\[\])$/i.test(value.trim())) return false;
+    const marker = asObject(value);
+    if (marker.is_card === false) return false;
+    return typeof value === "string" || Object.keys(marker).length > 0;
   }
 
   function getUrlParamValue(url, queryName) {
