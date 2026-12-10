@@ -54,6 +54,10 @@ function jdpure() {
 
   // 设置页由脚本应答，其他本地响应由插件的 Rewrite 提供。
   if (typeof $response === "undefined" || !$response) {
+    if (args.mine_debug && /^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com)\/(?:client\.action|api)(?:[?]|$)/i.test(url)) {
+      reportMineRequest();
+      return $done({});
+    }
     if (/^https?:\/\/pro\.m\.jd\.com\/jdpure\//.test(url)) return settingsPage();
     return $done({});
   }
@@ -419,6 +423,28 @@ function jdpure() {
 
   function isWalletFloor(floor) {
     return floorMatches(floor, /^(?:simpleCardFloorTN|simpleCardFloor_v26|newWalletIdFloor|walletFloor(?:_v26)?)$/i, /(?:simpleCardFloor|walletFloor)/i);
+  }
+
+  // 真机诊断只记录 functionId。提交的请求与响应始终原样通过。
+  function reportMineRequest() {
+    const headers = $request.headers || {};
+    const page = Object.keys(headers).find(key => key.toLowerCase() === "x-referer-page");
+    if (!page || headers[page] !== "MyJdHomeViewController") return;
+    const match = /[?&]functionId=([A-Za-z][A-Za-z0-9_]{0,63})(?:[&#]|$)/.exec(url);
+    if (!match) return;
+    const endpoint = match[1];
+    console.log("[京东我的诊断] 发现接口 " + endpoint);
+    const key = "JDPure_mine_probe_v1";
+    const now = Date.now();
+    let previous;
+    try { previous = JSON.parse(readStore(key) || "null"); } catch (_) {}
+    const fresh = previous && now - previous.timestamp < 180000 && Array.isArray(previous.endpoints);
+    const endpoints = fresh ? previous.endpoints.filter(id => typeof id === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(id)) : [];
+    if (endpoints.includes(endpoint) || endpoints.length >= 6) return;
+    endpoints.push(endpoint);
+    if (writeStore(JSON.stringify({timestamp: fresh ? previous.timestamp : now, endpoints}), key) && typeof $notification !== "undefined") {
+      $notification.post("京东我的诊断", "已识别页面接口", endpoints.join(", "));
+    }
   }
 
   // 只记录白名单字段、数组数量及三个固定栏目标签，不输出响应数据。
