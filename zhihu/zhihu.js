@@ -13,15 +13,17 @@
     if (/^https:\/\/(?:api|page-info)\.zhihu\.com\/articles\/v\d+\/\d+\/?(?:\?|$)/.test(url)) {
       // 可莉：移除文章的底部商业模块。
       delete obj.third_business;
+      delete obj.ad_info;
     } else if (url.includes("/answers/v2/")) {
       // 2024-04-29 新版知乎 回答列表下的相关提问
       if (obj?.third_business?.related_queries?.queries?.length > 0) {
         obj.third_business.related_queries.queries = [];
       }
     } else if (/^https:\/\/api\.zhihu\.com\/people\/(?:self|homepage_entry_v\d+)\/?(?:\?|$)/.test(url)) {
-      if (asObject(obj.vip_info)) {
-        delete obj.vip_info.entrance_v2;
-        if (asObject(obj.vip_info.entrance_new)) delete obj.vip_info.entrance_new.right_button;
+      const vip = obj.vip_info;
+      if (vip && typeof vip === "object") {
+        delete vip.entrance_v2;
+        if (vip.entrance_new && typeof vip.entrance_new === "object") delete vip.entrance_new.right_button;
       }
       if (url.includes("/people/homepage_entry_")) removeProfilePromotions(obj);
     } else if (url.includes("/api/cloud/config/all")) {
@@ -196,7 +198,15 @@
       const content = item?.unify_content;
       const biz = asObject(content?.biz_ext);
       const rec = asObject(content?.rec);
-      return item?.type === "feed_advert" || hasPromotion(extra?.promotion) || hasPromotion(biz.promotion) ||
+      const card = item?.common_card;
+      // RUCU6 的广告和盐选标记取自卡片标签，不检查文章标题或正文。
+      const markedAd = hasCardBadge(card?.footline?.elements, /^(?:广告|商业推广|赞助广告)$/);
+      const markedSelection = hasCardBadge(card?.feed_content?.source_line?.elements,
+        /^(?:(?:知乎)?[盐严]选(?:会员|推荐|专栏|故事|内容|好文|精选|推广)?|会员推荐)(?:$|[\s·｜|])/);
+      const legacySelectionIcon = Array.isArray(card?.footline?.elements) && card.footline.elements.some(element =>
+        element?.icon?.image_url === "https://pic2.zhimg.com/80/v2-c46fc8ec4c4e9ffc8f846ae0d8158a80_1440w.png");
+      return markedAd || markedSelection || legacySelectionIcon ||
+        item?.type === "feed_advert" || hasPromotion(extra?.promotion) || hasPromotion(biz.promotion) ||
         asObject(extra?.business_ext_map).deliver_type === "ZPlus" || rec.deliver_type === "ZPlus" ||
         rec.source_type === "TS_SOURCE_EXTRA_PROMOTION" ||
         (Array.isArray(content?.tags) && content.tags.some(tag => tag?.code === "commercial_content_plugin_ad_tag"));
@@ -215,9 +225,7 @@
         if (key === "data" && item) {
           if (item.type === "common_card") {
             const card = item.common_card;
-            if (item.extra?.type === "drama" || item.promotion_extra ||
-                card?.footline?.elements?.[0]?.text?.panel_text?.includes("广告") ||
-                card?.feed_content?.source_line?.elements?.[1]?.text?.panel_text?.includes("盐选")) continue;
+            if (item.extra?.type === "drama" || item.promotion_extra) continue;
             const video = card?.feed_content?.video;
             const videoID = item.extra?.type === "zvideo" ? getUrlParamValue(video?.customized_page_url, "videoID") : undefined;
             if (video && videoID) video.id = videoID;
@@ -232,6 +240,13 @@
       }
       obj[key] = next;
     }
+  }
+
+  function hasCardBadge(elements, pattern) {
+    return Array.isArray(elements) && elements.some(element => {
+      const label = element?.text?.panel_text;
+      return typeof label === "string" && pattern.test(label.trim());
+    });
   }
 
   function asObject(value) {
