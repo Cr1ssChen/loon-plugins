@@ -168,6 +168,8 @@
   }
 
   function cleanContentDetail(obj, kind) {
+    delete obj.float_search_word;
+    delete obj.top_hot_comment;
     // 可莉处理三种详情的 ring_info，ddgksf2013 额外定位了 third_business.ring。
     delete obj.ring_info;
     if (kind === "articles") {
