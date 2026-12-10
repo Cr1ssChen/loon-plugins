@@ -13,6 +13,10 @@
     const detail = url.match(/^https:\/\/(?:api|page-info)\.zhihu\.com\/(answers|articles|pins)\/v\d+\/\d+\/?(?:\?|$)/);
     if (detail) {
       cleanContentDetail(obj, detail[1]);
+      if (detail[1] === "articles") {
+        delete obj.third_business;
+        delete obj.ad_info;
+      }
     } else if (/^https:\/\/api\.zhihu\.com\/search_v\d+\/?(?:\?|$)/.test(url)) {
       if (Array.isArray(obj.data)) {
         obj.data = obj.data.filter(item => !isFeedPromotion(item));
@@ -114,21 +118,17 @@
       if (obj?.data?.data?.length > 0) {
         obj.data.data = obj.data.data.filter((i) => !(i?.type?.includes("ad") || i?.data?.answer_type?.includes("PAID")));
       }
-    } else if (url.includes("/next-render")) {
-      if (obj?.data?.length > 0) {
-        obj.data = obj.data.filter(
-          (i) =>
-            !(
-              i?.adjson ||
-              i?.biz_type_list?.includes("article") ||
-              i?.biz_type_list?.includes("content") ||
-              i?.business_type?.includes("paid") ||
-              i?.section_info ||
-              i?.tips ||
-              i?.type?.includes("ad")
-            )
-        );
+    } else if (/^https:\/\/api\.zhihu\.com\/(?:simple-)?next-render\/?(?:\?|$)/.test(url)) {
+      if (Array.isArray(obj.data)) {
+        obj.data = obj.data.filter(item => !isFeedPromotion(item) && !hasPromotion(item?.adjson));
+        for (const item of obj.data) {
+          if (["answer", "article", "pin"].includes(item?.type)) {
+            cleanContentDetail(item, item.type + "s");
+          }
+        }
       }
+    } else if (/^https:\/\/api\.zhihu\.com\/next-content-render\/?(?:\?|$)/.test(url)) {
+      cleanContentSegments(obj);
     } else if (url.includes("/questions/")) {
       // 问题回答列表
       delete obj.ad_info;
@@ -172,25 +172,23 @@
     delete obj.top_hot_comment;
     // 可莉处理三种详情的 ring_info，ddgksf2013 额外定位了 third_business.ring。
     delete obj.ring_info;
-    if (kind === "articles") {
-      delete obj.third_business;
-      delete obj.ad_info;
-    } else if (obj.third_business && typeof obj.third_business === "object") {
+    if (obj.third_business && typeof obj.third_business === "object") {
       delete obj.third_business.ring;
       if (kind === "answers" && obj.third_business.related_queries?.queries?.length > 0) {
         obj.third_business.related_queries.queries = [];
       }
     }
 
+    cleanContentSegments(obj.structured_content);
+    cleanContentSegments(obj.structured_content_vip);
+  }
+
+  function cleanContentSegments(content) {
+    if (!Array.isArray(content?.segments)) return;
     // ZhiFlow 确认 free_column_card 是正文末尾的专栏入口。
-    for (const content of [obj.structured_content, obj.structured_content_vip]) {
-      if (!Array.isArray(content?.segments)) continue;
-      content.segments = content.segments.filter(segment => {
-        if (segment?.type !== "card") return true;
-        const type = segment.card?.card_type || segment.subtype;
-        return !/^(?:free_column_card|ad_creative|ad_card|advert_card|commercial_card|promotion_card)$/i.test(type || "");
-      });
-    }
+    const promotionCard = /^(?:free_column_card|ad_creative|ad_card|advert_card|commercial_card|promotion_card)$/i;
+    content.segments = content.segments.filter(segment => segment?.type !== "card" ||
+      ![segment.card?.card_type, segment.subtype].some(type => promotionCard.test(type || "")));
   }
 
   function removeProfilePromotions(node) {
@@ -307,10 +305,16 @@
   }
 
   function hasPromotion(value) {
-    if (typeof value === "string" && /^(?:|null|false|\{\}|\[\])$/i.test(value.trim())) return false;
+    if (typeof value === "string") {
+      value = value.trim();
+      if (/^(?:|null|false)$/i.test(value)) return false;
+      try { value = JSON.parse(value); }
+      catch (_) { return true; } // 部分上游用非 JSON 字符串作为推广标记。
+    }
+    if (typeof value === "string") return value.trim().length > 0;
+    if (value === true) return true;
     const marker = asObject(value);
-    if (marker.is_card === false) return false;
-    return typeof value === "string" || Object.keys(marker).length > 0;
+    return marker.is_card !== false && Object.keys(marker).length > 0;
   }
 
   function getUrlParamValue(url, queryName) {
