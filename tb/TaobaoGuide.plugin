@@ -5,7 +5,6 @@
 #!homepage=https://github.com/xingjiu29/Taobao/blob/4f34d45098fe9414fe19d3df0cacb62b9edd5f09/TaobaoGuide.plugin
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f7/13/a5/f713a5cd-9316-f7f3-9802-fbad55762c04/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.png
 #!date=2026-12-10
-#!loon_version=3.5.4(1025)
 
 # 88VIP 图标字段参考 gholts https://github.com/gholts/surge/blob/main/scripts/taobao/icon.js
 
