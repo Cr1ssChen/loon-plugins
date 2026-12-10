@@ -2,6 +2,16 @@
 
 (() => {
   const url = $request.url;
+  const isReaderStream = /^https:\/\/api\.zhihu\.com\/(?:simple-)?next-render\/?(?:\?|$)/.test(url);
+  const query = isReaderStream ? url.split("#", 1)[0] : "";
+  const isAnswerStream = /[?&]type=answer(?:&|$)/.test(query);
+  if (typeof $response === "undefined") {
+    const scene = query.match(/([?&]scenes=)([^&]*)/);
+    if ($request.method === "GET" && isAnswerStream && scene && !/^(?:question|question_feed)$/.test(scene[2])) {
+      return $done({ url: url.replace(scene[0], scene[1] + "question") });
+    }
+    return $done({});
+  }
   const body = $response.body;
   if (typeof body !== "string" || !body) return $done({});
   try {
@@ -118,9 +128,18 @@
       if (obj?.data?.data?.length > 0) {
         obj.data.data = obj.data.data.filter((i) => !(i?.type?.includes("ad") || i?.data?.answer_type?.includes("PAID")));
       }
-    } else if (/^https:\/\/api\.zhihu\.com\/(?:simple-)?next-render\/?(?:\?|$)/.test(url)) {
+    } else if (isReaderStream) {
       if (Array.isArray(obj.data)) {
-        obj.data = obj.data.filter(item => !isFeedPromotion(item) && !hasPromotion(item?.adjson));
+        const questionID = isAnswerStream && /[?&]collection_type=question(?:&|$)/.test(query)
+          ? query.match(/[?&]collection_id=(\d+)(?:&|$)/)?.[1] : undefined;
+        obj.data = obj.data.filter(item => {
+          const content = item?.target || item;
+          const type = content?.type || item?.type;
+          if (isAnswerStream && (type === "article" || type === "pin")) return false;
+          const itemQuestionID = json.number(content?.question?.id ?? content?.question_id);
+          if (questionID && type === "answer" && /^\d+$/.test(String(itemQuestionID)) && String(itemQuestionID) !== questionID) return false;
+          return !isFeedPromotion(item) && !hasPromotion(item?.adjson);
+        });
         for (const item of obj.data) {
           if (["answer", "article", "pin"].includes(item?.type)) {
             cleanContentDetail(item, item.type + "s");
