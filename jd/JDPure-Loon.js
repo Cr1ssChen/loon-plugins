@@ -21,20 +21,25 @@ function jdpure() {
   const url = ($request && $request.url) || "";
   const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
-  // 钱包由 Loon 开关控制。其他选项继续优先使用京东设置页的保存值。
-  const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0 };
+  // 「我的」三栏由 Loon 开关控制；顶栏兼容京东设置页保存的值。
+  const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0, hide_jd_service: 0, hide_interactive_game: 1 };
   const pluginArgs = typeof $argument === "undefined" ? null : $argument;
   const rawArgs = typeof pluginArgs === "string"
     ? (() => { try { return JSON.parse(pluginArgs); } catch (_) { return null; } })()
     : pluginArgs;
-  const keys = Object.keys(args);
+  const keys = Array.isArray(rawArgs)
+    ? (rawArgs.length >= 5 ? ["top_keep_tejia", "top_keep_new", "hide_wallet", "hide_jd_service", "hide_interactive_game"] :
+      ["top_keep_tejia", "top_keep_new", "keep_wallet"])
+    : [...Object.keys(args), "hide_wallet"];
   let hasWalletSwitch = false;
   if (rawArgs && typeof rawArgs === "object") {
     for (const [index, key] of keys.entries()) {
       const value = Array.isArray(rawArgs) ? rawArgs[index] : rawArgs[key];
       if (!/^(?:true|false|0|1)$/i.test(String(value))) continue;
-      args[key] = /^(?:true|1)$/i.test(String(value)) ? 1 : 0;
-      if (key === "keep_wallet") hasWalletSwitch = true;
+      const on = /^(?:true|1)$/i.test(String(value));
+      if (key === "hide_wallet") args.keep_wallet = Number(!on);
+      else args[key] = Number(on);
+      if (key === "keep_wallet" || key === "hide_wallet") hasWalletSwitch = true;
     }
   }
   const store = typeof $persistentStore === "undefined" ? null : $persistentStore;
@@ -45,7 +50,7 @@ function jdpure() {
   const SETTINGS_KEY = "JDPure_settings";
   let saved = null;
   try { const raw = readStore(SETTINGS_KEY); if (raw) saved = JSON.parse(raw); } catch (_) { saved = null; }
-  if (saved && typeof saved === "object") for (const k of Object.keys(args)) if (k in saved && (k !== "keep_wallet" || !hasWalletSwitch)) args[k] = Number(saved[k]) ? 1 : 0;
+  if (saved && typeof saved === "object") for (const k of ["top_keep_tejia", "top_keep_new", "keep_wallet"]) if (k in saved && (k !== "keep_wallet" || !hasWalletSwitch)) args[k] = Number(saved[k]) ? 1 : 0;
 
   // 设置页由脚本应答，其他本地响应由插件的 Rewrite 提供。
   if (typeof $response === "undefined" || !$response) {
@@ -389,14 +394,69 @@ function jdpure() {
   }
 
   // 我的页
-  // 新版三合一楼层以及旧版钱包标识，参考 Hey-sayiwanna 的 JDPure.v18.js。
-  function isWalletFloor(floor) {
-    const walletIds = /^(?:simpleCardFloorTN|simpleCardFloor_v26|threeInOneFloor(?:_v26)?|jdmine_threeInOneFloor_v26|newWalletIdFloor|walletFloor(?:_v26)?)$/i;
-    if ([floor.mId, floor.refId].some(id => walletIds.test(String(id || "")))) return true;
-    const walletTemplate = /(?:threeInOneFloor|simpleCardFloor|walletFloor)/i;
+  // 京东 16.2 的三合一楼层与旧版单独钱包楼层分别处理。
+  function floorMatches(floor, idPattern, templatePattern) {
+    if ([floor.mId, floor.refId].some(id => idPattern.test(String(id || "")))) return true;
     return [floor.tnConfig, floor.data?.tnConfig].some(config => config &&
-      [config.templateId, config.url].some(value => walletTemplate.test(String(value || ""))));
+      [config.templateId, config.url].some(value => templatePattern.test(String(value || ""))));
   }
+
+  function isCombinedMineFloor(floor) {
+    return floorMatches(floor, /^(?:jdmine_)?threeInOneFloor(?:_v26)?$/i, /threeInOneFloor/i);
+  }
+
+  function isWalletFloor(floor) {
+    return floorMatches(floor, /^(?:simpleCardFloorTN|simpleCardFloor_v26|newWalletIdFloor|walletFloor(?:_v26)?)$/i, /(?:simpleCardFloor|walletFloor)/i);
+  }
+
+  function cleanCombinedMineFloor(floor) {
+    const hide = { wallet: !args.keep_wallet, service: !!args.hide_jd_service, game: !!args.hide_interactive_game };
+    if (!Object.values(hide).some(Boolean)) return false;
+    const columnNames = new Map([
+      ["钱包", "wallet"], ["我的钱包", "wallet"], ["wallet", "wallet"], ["jdwallet", "wallet"], ["walletlist", "wallet"],
+      ["京东服务", "service"], ["jdservice", "service"], ["jdservicelist", "service"], ["service", "service"], ["servicelist", "service"],
+      ["互动游戏", "game"], ["interactivegame", "game"], ["interactivegamelist", "game"], ["game", "game"], ["gamelist", "game"],
+    ]);
+    const name = value => typeof value === "string" ? columnNames.get(value.trim().toLowerCase().replace(/[_-]/g, "")) : undefined;
+    function identify(node) {
+      if (!node || typeof node !== "object" || Array.isArray(node)) return undefined;
+      const kinds = new Set();
+      for (const info of [node, node.header, node.data]) {
+        if (!info || typeof info !== "object") continue;
+        for (const value of [info.title, info.name, info.text, info.label, info.columnType, info.type, info.id, info.mId, info.refId]) {
+          const kind = name(value) || name(value?.text) || name(value?.value) || name(value?.title);
+          if (kind) kinds.add(kind);
+        }
+      }
+      return kinds.size === 1 ? kinds.values().next().value : undefined;
+    }
+    let changed = false;
+    function visit(node, depth) {
+      if (!node || typeof node !== "object" || depth > 12) return;
+      if (Array.isArray(node)) {
+        for (let index = node.length - 1; index >= 0; index--) {
+          const child = node[index];
+          const kind = identify(child);
+          if (kind && hide[kind]) { node.splice(index, 1); changed = true; }
+          else if (!kind) visit(child, depth + 1);
+        }
+        return;
+      }
+      for (const [key, value] of Object.entries(node)) {
+        if (!value || typeof value !== "object") continue;
+        const kind = name(key) || identify(value);
+        if (kind && hide[kind]) {
+          if (Array.isArray(value) && !value.length) continue;
+          if (Array.isArray(value)) node[key] = [];
+          else delete node[key];
+          changed = true;
+        } else if (!kind) visit(value, depth + 1);
+      }
+    }
+    visit(floor.data, 0);
+    return changed;
+  }
+
   function personinfo(obj) {
     const DROP = new Set(["bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge", "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move", "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention", "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN", "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor", "actionTNFloor"]);
     const POP = ["commonPopup", "commonPopup_dynamic", "floatLayer", "equityTips", "equityWindows", "equityFloatLayer", "page_tips", "page_windows", "vpage_windows", "freqCardInfoList", "lottieFatigue", "lottieFatigueInfo", "sidebarXview", "dialogXview", "tipsXview", "newPlusBlackCard", "plusBlackCard", "studentCard", "titleBarIconBubble", "titleBarIconBubbleHeadGp", "serviceStripInfo"];
@@ -409,6 +469,11 @@ function jdpure() {
       for (const f of floors) {
         if (!f || typeof f !== "object") continue;
         if (DROP.has(String(f.mId || "")) || DROP.has(String(f.refId || ""))) { ch = true; continue; }
+        if (isCombinedMineFloor(f)) {
+          if (cleanCombinedMineFloor(f)) ch = true;
+          out.push(f);
+          continue;
+        }
         if (isWalletFloor(f)) {
           if (args.keep_wallet) out.push(f);
           else ch = true;
@@ -592,7 +657,10 @@ function jdpure() {
     const keepWallet = !!args.keep_wallet;
     obj.floors = obj.floors.filter((f) => f && (keepWallet || !isWalletFloor(f)) && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
     const TNW = keepWallet ? ["newsInfo", "cardList", "cardListStatic"] : ["newsInfo", "cardList", "cardListStatic", "walletList"];
-    for (const f of obj.floors) if (f.data && f.data.tnData && !(keepWallet && isWalletFloor(f))) del(f.data.tnData, TNW);
+    for (const f of obj.floors) {
+      if (isCombinedMineFloor(f)) cleanCombinedMineFloor(f);
+      else if (f.data?.tnData && !(keepWallet && isWalletFloor(f))) del(f.data.tnData, TNW);
+    }
     return true;
   }
   function dianping(obj) {
@@ -655,7 +723,7 @@ function jdpure() {
       '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600;white-space:nowrap}.save{background:var(--acc);color:#fff}.reset{background:var(--card);color:var(--fg)}' +
       '.note{font-size:12px;color:var(--sub);margin:8px 4px}#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none}' +
       '</style></head><body><div class="note" id="src"></div><div class="card" id="app"></div>' +
-      '<div class="note">其余去广告功能一直开着。保存后重新打开京东。钱包请在 Loon 插件设置中调整。其他选项优先使用这里保存的设置，点「恢复默认」可重新使用 Loon 的设置。</div>' +
+      '<div class="note">其余去广告功能一直开着。保存后重新打开京东。钱包、京东服务和互动游戏请在 Loon 插件设置中调整。其他选项优先使用这里保存的设置，点「恢复默认」可重新使用 Loon 的设置。</div>' +
       '<div class="bar"><button class="reset" id="reset">恢复默认</button><button class="save" id="save">保存</button></div><div id="toast"></div>' +
       '<script>var D=' + data + ';var V={};D.items.forEach(function(it){V[it.k]=D.cur[it.k]?1:0});' +
       'var src=document.getElementById("src");src.textContent=D.saved?"当前用的是这里保存过的设置":"当前用的是 Loon 插件设置";' +
