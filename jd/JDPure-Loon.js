@@ -195,6 +195,19 @@ function jdpure() {
     // 消息页底部推荐抽屉（source 101）本地缓存张数改 0，不然接口回空了还显示上次的
     const cc = d.JDUniformRecommend && d.JDUniformRecommend.cacheCardCount;
     if (cc && cc.value && typeof cc.value === "object") cc.value["101"] = "0";
+    const personalTN = d.JDPersonalTN;
+    const floorOptions = personalTN?.TNOtherFloorPerfOptKeys;
+    if (floorOptions && typeof floorOptions === "object" && "threeInOneFloorCacheOpt" in floorOptions) {
+      floorOptions.threeInOneFloorCacheOpt = "0";
+    } else if (typeof floorOptions === "string" && floorOptions.includes("threeInOneFloorCacheOpt")) {
+      try {
+        const parsed = JSON.parse(floorOptions);
+        if (parsed && typeof parsed === "object" && "threeInOneFloorCacheOpt" in parsed) {
+          parsed.threeInOneFloorCacheOpt = "0";
+          personalTN.TNOtherFloorPerfOptKeys = JSON.stringify(parsed);
+        }
+      } catch (_) {}
+    }
     if (d.JDMyJd && d.JDMyJd.recommendPreloadSwitchV15110) d.JDMyJd.recommendPreloadSwitchV15110.value = "0";
     const msg = d.JDMessage;
     if (msg && msg.socketmonitor) { msg.socketmonitor.isSocketEstablishedAhead = 0; msg.socketmonitor.isSocketReport = 0; }
@@ -376,8 +389,13 @@ function jdpure() {
   }
 
   // 我的页
+  // 新版三合一楼层以及旧版钱包标识，参考 Hey-sayiwanna 的 JDPure.v18.js。
   function isWalletFloor(floor) {
-    return [floor.mId, floor.refId].some(id => id === "simpleCardFloorTN" || id === "newWalletIdFloor");
+    const walletIds = /^(?:simpleCardFloorTN|simpleCardFloor_v26|threeInOneFloor(?:_v26)?|jdmine_threeInOneFloor_v26|newWalletIdFloor|walletFloor(?:_v26)?)$/i;
+    if ([floor.mId, floor.refId].some(id => walletIds.test(String(id || "")))) return true;
+    const walletTemplate = /(?:threeInOneFloor|simpleCardFloor|walletFloor)/i;
+    return [floor.tnConfig, floor.data?.tnConfig].some(config => config &&
+      [config.templateId, config.url].some(value => walletTemplate.test(String(value || ""))));
   }
   function personinfo(obj) {
     const DROP = new Set(["bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge", "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move", "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention", "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN", "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor", "actionTNFloor"]);
@@ -405,6 +423,7 @@ function jdpure() {
           const td = d.tnData;
           if (td && typeof td === "object") {
             if (del(td, TN)) ch = true;
+            if (!args.keep_wallet && filt(td, "nodes", node => !(node && Array.isArray(node.walletList)))) ch = true;
             // v11：资产栏里的「秒送」券入口
             if (filt(td, "equityList", (q) => !(q && q.functionId === "couponMiaoSong"))) ch = true;
           }
