@@ -126,18 +126,18 @@
   // 仅修改 App 图标设置页中已返回的图标选项。
   if (new RegExp("^https:\\/\\/(?:acs|guide-acs)\\.m\\.taobao\\.com\\/gw\\/mtop\\.taobao\\.vipshop\\.blackvip\\.benefit\\.manage\\.page\\.render\\/", "i").test(url)) {
     const arg = typeof $argument === "undefined" ? null : $argument;
-    const enabled = Array.isArray(arg) ? arg[0] : arg && typeof arg === "object" ? arg.show_88vip_icon : arg;
+    const enabled = Array.isArray(arg) ? arg[0] : arg && typeof arg === "object" ? arg.hide_88vip_icon : arg;
     const referer = Object.entries($request.headers || {}).find(([key]) => key.toLowerCase() === "referer")?.[1];
-    if (!/^(?:true|1|\[\s*true\s*\]|show_88vip_icon=true)$/i.test(String(enabled)) ||
+    if (!/^(?:true|1|\[\s*true\s*\]|hide_88vip_icon=true)$/i.test(String(enabled)) ||
         !/^https:\/\/pages-fast\.m\.taobao\.com\/wow\/z\/app\/tb-vip\/vip-snap-webapp\/app-icon-setting(?:[?#]|$)/i.test(referer || "")) return $done({});
     try {
       const root = JSON.parse(rawBody);
       const data = root.data;
       if (!Array.isArray(root.ret) || !root.ret.some(value => typeof value === "string" && value.startsWith("SUCCESS")) ||
           !data || (data.support !== true && data.support !== "true") || !Array.isArray(data.supportIcons)) return $done({});
-      const vipIcon = data.supportIcons.find(icon => icon?.iconKey === "AppIconVIP");
-      if (!vipIcon || vipIcon.active !== false || vipIcon.canChoose !== false) return $done({});
-      vipIcon.canChoose = true;
+      const icons = data.supportIcons.filter(icon => icon?.iconKey !== "AppIconVIP");
+      if (icons.length === data.supportIcons.length) return $done({});
+      data.supportIcons = icons;
       return $done({ body: JSON.stringify(root) });
     } catch (_) {
       return $done({});
