@@ -72,21 +72,8 @@
       if (obj?.data?.length > 0) {
         if (obj.data[0]?.note_list?.length > 0) {
           for (let item of obj.data[0].note_list) {
-            if (item?.media_save_config) {
-              // 水印开关
-              item.media_save_config.disable_save = false;
-              item.media_save_config.disable_watermark = true;
-              item.media_save_config.disable_weibo_cover = true;
-            }
-            if (item?.share_info?.function_entries?.length > 0) {
-              // 下载限制
-              const addItem = {type: "video_download"};
-              let func = item.share_info.function_entries[0];
-              if (func?.type !== "video_download") {
-                // 向数组开头添加对象
-                item.share_info.function_entries.unshift(addItem);
-              }
-            }
+            setMediaSaveConfig(item);
+            prependDownloadEntry(item);
             // 新版下载限制
             if (Array.isArray(item.function_switch)) {
               item.function_switch.forEach(item => {
@@ -149,21 +136,8 @@
       // 信息流 视频
       if (obj?.data?.length > 0) {
         for (let item of obj.data) {
-          if (item?.media_save_config) {
-            // 水印
-            item.media_save_config.disable_save = false;
-            item.media_save_config.disable_watermark = true;
-            item.media_save_config.disable_weibo_cover = true;
-          }
-          if (item?.share_info?.function_entries?.length > 0) {
-            // 下载限制
-            const addItem = {type: "video_download"};
-            let func = item.share_info.function_entries[0];
-            if (func?.type !== "video_download") {
-              // 向数组开头添加对象
-              item.share_info.function_entries.unshift(addItem);
-            }
-          }
+          setMediaSaveConfig(item);
+          prependDownloadEntry(item);
         }
       }
     }
@@ -174,11 +148,7 @@
       if (obj.data?.length > 0) {
         for (let item of obj.data) {
           // 强制开启权限
-          if (item?.media_save_config) {
-            item.media_save_config.disable_save = false;
-            item.media_save_config.disable_watermark = true;
-            item.media_save_config.disable_weibo_cover = true;
-          }
+          setMediaSaveConfig(item);
 
           // 处理 function_switch (修复按钮置灰)
           if (item?.function_switch?.length > 0) {
@@ -355,33 +325,19 @@
       const commitsCache = $persistentStore.read("fmz200.xiaohongshu.comments.rsp");
       const commitsVideoCache = $persistentStore.read("fmz200.xiaohongshu.comments.videos.rsp");
 
-      console.log("目标video_id：" + obj.data.video.video_id);
-      if (commitsCache) {
-        let commitsRsp = JSON.parse(commitsCache);
-        if (commitsRsp.livePhotos.length > 0 && obj.data?.video) {
-          for (const item of commitsRsp.livePhotos) {
-            // console.log("缓存video_id：" + item.videId);
-            if (item.videId === obj.data.video.video_id) {
-
-              obj.data.video.video_url = item.videoUrl;
-              break;
-            }
-          }
+      const video = obj.data?.video;
+      if (video) {
+        console.log("目标video_id：" + video.video_id);
+        // 优先沿用实况图缓存，只有该缓存不存在时才读取评论视频缓存。
+        const items = commitsCache ? JSON.parse(commitsCache).livePhotos :
+          commitsVideoCache ? JSON.parse(commitsVideoCache).videos : [];
+        if (!commitsCache && !commitsVideoCache) {
+          console.log(`没有[${video.video_id}]的无水印地址`);
         }
-      } else if (commitsVideoCache){
-        let commitsVideoRsp = JSON.parse(commitsVideoCache);
-        if (commitsVideoRsp.videos.length > 0 && obj.data?.video) {
-          for (const item of commitsVideoRsp.videos) {
-            // console.log("缓存video_id：" + item.videId);
-            if (item.videId === obj.data.video.video_id) {
-
-              obj.data.video.video_url = item.videoUrl;
-              break;
-            }
-          }
+        if (Array.isArray(items)) {
+          const item = items.find(entry => entry?.videId === video.video_id);
+          if (item) video.video_url = item.videoUrl;
         }
-      } else {
-        console.log(`没有[${obj.data?.video.video_id}]的无水印地址`);
       }
     }
 
@@ -389,6 +345,21 @@
     return $done(result === original ? {} : { body: result });
   } catch (_) {
     return $done({});
+  }
+
+  function setMediaSaveConfig(item) {
+    const config = item?.media_save_config;
+    if (!config) return;
+    config.disable_save = false;
+    config.disable_watermark = true;
+    config.disable_weibo_cover = true;
+  }
+
+  function prependDownloadEntry(item) {
+    const entries = item?.share_info?.function_entries;
+    if (entries?.length > 0 && entries[0]?.type !== "video_download") {
+      entries.unshift({type: "video_download"});
+    }
   }
 
   function readCachedArray(key) {

@@ -6,7 +6,6 @@
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f7/13/a5/f713a5cd-9316-f7f3-9802-fbad55762c04/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.png
 #!date=2026-12-10
 
-
 [Argument]
 hide_home_icon_bar = switch,true,tag=首页隐藏金刚区图标栏
 tab_hide_shangou = switch,true,tag=隐藏顶栏「闪购」
@@ -85,5 +84,5 @@ http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.w
 http-response ^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev1(?:\.meishi)?|channel\.eat\.homepagev1|card\.carddatarecallfacade|newretail\.drug\.channelv1(?:\.collection)?)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-guide-clean, requires-body=true, timeout=15, tag=淘宝闪购与买药精简
 http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.wirelessrecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-guide-clean, requires-body=true, timeout=10, tag=淘宝搜索精简
 
-[Mitm]
+[MITM]
 hostname = acs.m.taobao.com, guide-acs.m.taobao.com, waimai-guide.ele.me, poplayer.template.alibaba.com

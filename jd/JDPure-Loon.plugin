@@ -6,7 +6,6 @@
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/22/1f/53221f38-119f-2d37-6bef-b1c9ee47b1d9/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg
 #!date=2026-12-10
 
-
 [Argument]
 top_keep_tejia = switch,true,tag=首页顶栏保留特价
 top_keep_new = switch,false,tag=首页顶栏保留新品
@@ -92,5 +91,5 @@ response if ${url} ~= /^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|
 request if ${url} ~= /^https?:\/\/pro\.m\.jd\.com\/jdpure\// then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-combined-floor", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=10, requires_body=true, tag="JDPure-Settings"
 response if ${url} ~= /^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\// then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-combined-floor", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=8, requires_body=true, tag="JDPure-H5"
 
-[Mitm]
+[MITM]
 hostname = api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, sh.jd.com, ccc-x.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com, in.m.jd.com, apapia-sqk-weblogic.manmanbuy.com

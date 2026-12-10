@@ -2,8 +2,6 @@
 // 上游脚本 https://github.com/s20210117/module-mihomo/blob/fc7b17efb72f1fdced2c6519e015b08d258c7fed/reddit/reddit-adblock.js
 // 广告字段参考 srcreigh https://gist.github.com/srcreigh/2bc8687aace702698d4b8b0b51637bc5
 
-// Reddit GraphQL 广告结构参考：
-// https://gist.github.com/srcreigh/2bc8687aace702698d4b8b0b51637bc5
 (function () {
     "use strict";
 
