@@ -232,13 +232,19 @@
       const extra = item?.extra;
       const business = asObject(extra?.business_ext_map);
       const scm = asObject(item?.unify_content?.scm);
-      return [extra?.content_id, business.contentId, business.contentToken, scm.content_id, scm.content_token]
+      const keys = [extra?.content_id, business.contentId, business.contentToken, scm.content_id, scm.content_token]
         .filter(id => (typeof id === "string" && id !== "") || typeof id === "number")
         .map(id => String(exactNumber(id)));
+      const target = item?.target || item?.object;
+      const targetID = exactNumber(target?.id);
+      if (/^(?:answer|article|pin)$/.test(target?.type || "") && /^\d+$/.test(String(targetID))) {
+        keys.push(target.type + ":" + targetID);
+      }
+      return keys;
     };
     const adIds = new Set();
     const candidates = new Map(listKeys.map(key => [key, obj[key].map(item => {
-      const ad = isFeedPromotion(item);
+      const ad = isFeedPromotion(item) || hasHomePromotion(item);
       const keys = ids(item);
       if (ad) keys.forEach(id => adIds.add(id));
       return { item, ad, keys };
@@ -290,9 +296,7 @@
     // 哲也和 RedCognitio 的明确付费标记，保留已购和免费内容。
     const target = item?.target || item?.object || item?.answer || content?.content_info || item || {};
     const paid = asObject(target.paid_info || item?.paid_info);
-    if (target.is_free === true || target.has_purchased === true || target.is_purchased === true ||
-        item?.is_free === true || item?.has_purchased === true || item?.is_purchased === true ||
-        paid.has_purchased === true) return false;
+    if (hasContentAccess(item, target, paid)) return false;
     return markedSelection || legacySelectionIcon || extra?.type === "SvipActivity" ||
       [legacyBiz.deliver_type, biz.deliver_type, rec.deliver_type].some(type => /^paid$/i.test(type || "")) ||
       [legacyBiz.contentType, legacyBiz.content_type, content?.content_info?.content_type].some(type => /^KM_PAID_CONTENT$/i.test(type || "")) ||
@@ -303,9 +307,66 @@
       [item?.url, target.url, item?.action?.parameter].some(isPaidShareLink);
   }
 
-  function isPaidShareLink(value) {
+  function hasHomePromotion(item) {
+    if (!item || typeof item !== "object") return false;
+    const target = item.target || item.object || item.answer || item;
+    if (hasPromotion(item.ad_info) || hasPromotion(target.ad_info)) return true;
+
+    const promoStyle = /^(?:plutus_card_|brand_card_)/i;
+    const promoComponent = /^(?:adcard|zhipluscard|businesscard|market_card|marketcard|recommendedproductscard)$/i;
+    const paid = asObject(target.paid_info || item.paid_info);
+    const hasAccess = hasContentAccess(item, target, paid);
+    const components = [item, target === item ? null : target, item.action_card, item.common_card?.feed_content];
+    while (components.length) {
+      const part = components.pop();
+      if (!part || typeof part !== "object") continue;
+      if (promoStyle.test(part.style || "") || promoComponent.test(part.type || "")) return true;
+      if (!hasAccess && [part.url, part.link_url, part.jump_url, part.schema, part.action?.url, part.action?.parameter]
+          .some(value => isPaidShareLink(value, 2))) return true;
+      if (Array.isArray(part.children)) for (const child of part.children) components.push(child);
+    }
+
+    // 用户给出的官方活动样本，按活动标签识别，普通圈子内容照常展示。
+    if (target.type === "pin" && [target.title, target.content, target.excerpt]
+        .some(text => typeof text === "string" && /#\s*知无不言播客(?=$|[\s#<，。！？])/u.test(text))) return true;
+
+    if (hasAccess) return false;
+    if ([target.type, target.card_type].some(type => /^(?:paid_content|paid_column|paid_column_sku|knowledge_vip)$/i.test(type || "")) ||
+        paid.has_purchased === false || target.requires_purchase === true ||
+        /^(?:album_paid_column|paid_column_chapter)$/i.test(target.commodity_type || "")) return true;
+
+    const title = /^(?:[【\[(（]\s*(?:广告|赞助广告|商业推广|盐选会员|盐选专栏|会员专享|知识会员)\s*[】\])）]|(?:盐选专栏|盐选推荐|会员专享|知识会员专享|商业推广)\s*[:：·])/;
+    if ([item.title, target.title, item.common_card?.feed_content?.title?.panel_text]
+        .some(text => typeof text === "string" && title.test(text.trim()))) return true;
+
+    const prompt = /(?:开通|成为|订阅|续费)(?:知乎)?(?:超级)?(?:盐选|知识)?会员|会员专享|(?:购买|解锁)(?:后|后可)?阅读全文/;
+    for (const hint of [paid, target.paywall, target.vip_tip, target.purchase_tip, target.label_info]) {
+      if (typeof hint === "string" ? prompt.test(hint) :
+          [hint?.text, hint?.title, hint?.button, hint?.button?.text, hint?.button_text]
+            .some(text => typeof text === "string" && prompt.test(text))) return true;
+    }
+    if (typeof target.content === "string" && /class\s*=\s*["'][^"']*\bKfeCollection-PurchaseBtn\b/i.test(target.content)) return true;
+    const segments = target.structured_content?.segments;
+    if (Array.isArray(segments) && segments.some(segment => {
+      if (!/^(?:card|vip|paid|paywall|purchase|membership)(?:_|$)/i.test(segment?.type || "")) return false;
+      return [segment?.text, segment?.card?.button?.text, segment?.button?.text]
+        .some(text => typeof text === "string" && prompt.test(text));
+    })) return true;
+
+    return false;
+  }
+
+  function hasContentAccess(item, target, paid) {
+    return target.is_free === true || target.has_purchased === true || target.is_purchased === true ||
+      item?.is_free === true || item?.has_purchased === true || item?.is_purchased === true ||
+      paid.has_purchased === true;
+  }
+
+  function isPaidShareLink(value, passes = 1) {
     if (typeof value !== "string") return false;
-    try { value = decodeURIComponent(value); } catch (_) {}
+    for (let i = 0; i < passes && /%[\da-f]{2}/i.test(value); i++) {
+      try { value = decodeURIComponent(value); } catch (_) { break; }
+    }
     return /^(?:route_url=)?https:\/\/oia\.zhihu\.com\/km_paid_content\/share(?:[/?#]|$)/i.test(value);
   }
 
