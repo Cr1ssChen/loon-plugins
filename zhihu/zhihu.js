@@ -20,10 +20,12 @@
         obj.third_business.related_queries.queries = [];
       }
     } else if (/^https:\/\/api\.zhihu\.com\/people\/(?:self|homepage_entry_v\d+)\/?(?:\?|$)/.test(url)) {
-      const vip = obj.vip_info;
-      if (vip && typeof vip === "object") {
-        delete vip.entrance_v2;
-        if (vip.entrance_new && typeof vip.entrance_new === "object") delete vip.entrance_new.right_button;
+      // RedCognitio：个人主页分别通过 vip_info 和 kvip_info 下发两个会员入口。
+      for (const membership of [obj.vip_info, obj.kvip_info]) {
+        if (!membership || typeof membership !== "object" || Array.isArray(membership)) continue;
+        for (const key of Object.keys(membership)) {
+          if (/^entrance(?:_|$)/.test(key)) delete membership[key];
+        }
       }
       if (url.includes("/people/homepage_entry_")) removeProfilePromotions(obj);
     } else if (url.includes("/api/cloud/config/all")) {
