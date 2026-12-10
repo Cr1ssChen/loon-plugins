@@ -430,21 +430,45 @@ function jdpure() {
       }
       return kinds.size === 1 ? kinds.values().next().value : undefined;
     }
+    const labelKey = /^(?:title|head|header|name|label|text|subtitle|subTitle|desc|description|value)(?:s|List|Info)?$/i;
+    const alignedKey = /^(?:columns?|columnData|columnContents?|nodes?|cards?|cardList|items?|sections?|content|contents|body|data|banners?|images?|links?|subtitles?|descs?|descriptions?|bannerList|itemList|contentList)$/i;
+    const headingKey = /^(?:titles|headers|headList|headerList|titleList|labels|labelList)$/i;
+    function hasColumnBody(node) {
+      return [node, node?.data].some(value => value && typeof value === "object" &&
+        Object.entries(value).some(([key, part]) => !labelKey.test(key) &&
+          (name(key) || alignedKey.test(key)) && part !== null && typeof part === "object"));
+    }
     let changed = false;
     function visit(node, depth) {
       if (!node || typeof node !== "object" || depth > 12) return;
       if (Array.isArray(node)) {
         for (let index = node.length - 1; index >= 0; index--) {
           const child = node[index];
-          const kind = identify(child);
+          const kind = hasColumnBody(child) ? identify(child) : undefined;
           if (kind && hide[kind]) { node.splice(index, 1); changed = true; }
           else if (!kind) visit(child, depth + 1);
         }
         return;
       }
-      for (const [key, value] of Object.entries(node)) {
-        if (!value || typeof value !== "object") continue;
-        const kind = name(key) || identify(value);
+      const rows = Object.entries(node);
+      const heading = rows.find(([key, value]) => headingKey.test(key) && Array.isArray(value) && value.length === 3 &&
+        new Set(value.map(label => name(label) || identify(label))).size === 3 &&
+        value.every(label => name(label) || identify(label)));
+      let aligned = [];
+      if (heading) {
+        const content = rows.filter(([key, value]) => alignedKey.test(key) && Array.isArray(value) && value.length === 3);
+        if (content.some(([key]) => !labelKey.test(key))) {
+          const visible = heading[1].map(label => !hide[name(label) || identify(label)]);
+          aligned = [heading[0], ...content.map(([key]) => key)];
+          if (visible.includes(false)) {
+            for (const key of aligned) node[key] = node[key].filter((_, index) => visible[index]);
+            changed = true;
+          }
+        }
+      }
+      for (const [key, value] of rows) {
+        if (!value || typeof value !== "object" || labelKey.test(key) || aligned.includes(key)) continue;
+        const kind = name(key) || (hasColumnBody(value) ? identify(value) : undefined);
         if (kind && hide[kind]) {
           if (Array.isArray(value) && !value.length) continue;
           if (Array.isArray(value)) node[key] = [];
