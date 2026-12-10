@@ -4,7 +4,7 @@
 #!author=奶思,LeBrun404
 #!homepage=https://son.zhiaon.top/m/xiaohongshu-adblock.sgmodule
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/40/ec/d2/40ecd24a-b558-aef4-ff4a-c87c9b202511/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/256x256bb.png
-#!date=2026-12-10
+#!date=2026-12-10 15:20:03
 
 [Rule]
 AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT
