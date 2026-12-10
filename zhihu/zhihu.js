@@ -10,11 +10,20 @@
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return $done({});
     const original = JSON.stringify(obj);
 
-    if (url.includes("/answers/v2/") || url.includes("/articles/v2/")) {
+    if (/^https:\/\/(?:api|page-info)\.zhihu\.com\/articles\/v\d+\/\d+\/?(?:\?|$)/.test(url)) {
+      // 可莉：移除文章的底部商业模块。
+      delete obj.third_business;
+    } else if (url.includes("/answers/v2/")) {
       // 2024-04-29 新版知乎 回答列表下的相关提问
       if (obj?.third_business?.related_queries?.queries?.length > 0) {
         obj.third_business.related_queries.queries = [];
       }
+    } else if (/^https:\/\/api\.zhihu\.com\/people\/(?:self|homepage_entry_v\d+)\/?(?:\?|$)/.test(url)) {
+      if (asObject(obj.vip_info)) {
+        delete obj.vip_info.entrance_v2;
+        if (asObject(obj.vip_info.entrance_new)) delete obj.vip_info.entrance_new.right_button;
+      }
+      if (url.includes("/people/homepage_entry_")) removeProfilePromotions(obj);
     } else if (url.includes("/api/cloud/config/all")) {
       // 全局配置
       if (obj?.data?.configs?.length > 0) {
@@ -154,6 +163,21 @@
     return $done({ body: json.stringify(obj) });
   } catch (_) {
     return $done({});
+  }
+
+  function removeProfilePromotions(node) {
+    const hidden = ["会员好礼", "付费咨询"];
+    for (const [key, value] of Object.entries(node)) {
+      if (Array.isArray(value)) {
+        node[key] = value.filter(item => ![item?.title, item?.name, item?.text, item?.label]
+          .some(label => typeof label === "string" && hidden.includes(label.trim())));
+        node[key].forEach(item => {
+          if (item && typeof item === "object") removeProfilePromotions(item);
+        });
+      } else if (value && typeof value === "object") {
+        removeProfilePromotions(value);
+      }
+    }
   }
 
   function cleanRecommendation(obj, exactNumber) {
