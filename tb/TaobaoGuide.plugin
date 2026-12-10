@@ -6,7 +6,6 @@
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f7/13/a5/f713a5cd-9316-f7f3-9802-fbad55762c04/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.png
 #!date=2026-12-10
 
-# 88VIP 图标字段参考 gholts https://github.com/gholts/surge/blob/main/scripts/taobao/icon.js
 
 [Argument]
 hide_home_icon_bar = switch,true,tag=首页隐藏金刚区图标栏
