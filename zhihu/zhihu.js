@@ -1,203 +1,266 @@
 // 2026-01-19 20:50:00
 
-if (!$response.body) $done({});
-const url = $request.url;
-let obj = JSON.parse($response.body);
+(() => {
+  const url = $request.url;
+  const body = $response.body;
+  if (typeof body !== "string" || !body) return $done({});
+  try {
+    const json = losslessJSON(body);
+    const obj = json.value;
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return $done({});
+    const original = JSON.stringify(obj);
 
-if (url.includes("/answers/v2/") || url.includes("/articles/v2/")) {
-  // 2024-04-29 新版知乎 回答列表下的相关提问
-  if (obj?.third_business?.related_queries?.queries?.length > 0) {
-    obj.third_business.related_queries.queries = [];
-  }
-} else if (url.includes("/api/cloud/config/all")) {
-  // 全局配置
-  if (obj?.data?.configs?.length > 0) {
-    for (let i of obj.data.configs) {
-      if (i?.configKey === "feed_gray_theme") {
-        if (i?.configValue) {
-          i.configValue.start_time = 3818332800; // Unix 时间戳 2090-12-31 00:00:00
-          i.configValue.end_time = 3818419199; // Unix 时间戳 2090-12-31 23:59:59
-          i.status = false;
-        }
-      } else if (i?.configKey === "feed_top_res") {
-        // 首页顶部背景图
-        if (i?.configValue) {
-          i.configValue.start_time = 3818332800; // Unix 时间戳 2090-12-31 00:00:00
-          i.configValue.end_time = 3818419199; // Unix 时间戳 2090-12-31 23:59:59
-        }
+    if (url.includes("/answers/v2/") || url.includes("/articles/v2/")) {
+      // 2024-04-29 新版知乎 回答列表下的相关提问
+      if (obj?.third_business?.related_queries?.queries?.length > 0) {
+        obj.third_business.related_queries.queries = [];
       }
-    }
-  }
-} else if (url.includes("/api/v4/answers")) {
-  delete obj.data;
-  delete obj.paging;
-} else if (url.includes("/api/v4/articles")) {
-  const item = ["ad_info", "paging", "recommend_info"];
-  item.forEach((i) => {
-    delete obj[i];
-  });
-} else if (url.includes("/appcloud2.zhihu.com/v3/config")) {
-  delete obj.config.hp_channel_tab;
-  if (obj?.config) {
-    if (obj.config?.homepage_feed_tab) {
-      obj.config.homepage_feed_tab.tab_infos = obj.config.homepage_feed_tab.tab_infos.filter((i) => {
-        if (i.tab_type === "activity_tab") {
-          i.start_time = "3818332800"; // Unix 时间戳 2090-12-31 00:00:00
-          i.end_time = "3818419199"; // Unix 时间戳 2090-12-31 23:59:59
-          return true;
-        } else {
-          return false;
-        }
-      });
-    }
-    if (obj.config?.zombie_conf) {
-      obj.config.zombie_conf.zombieEnable = false;
-    }
-    if (obj.config?.gray_mode) {
-      obj.config.gray_modeenable = false;
-      obj.config.gray_mode.start_time = "3818332800"; // Unix 时间戳 2090-12-31 00:00:00
-      obj.config.gray_mode.end_time = "3818419199"; // Unix 时间戳 2090-12-31 23:59:59
-    }
-    if (obj.config?.zhcnh_thread_sync) {
-      obj.config.zhcnh_thread_sync.LocalDNSSetHostWhiteList = [];
-      obj.config.zhcnh_thread_sync.isOpenLocalDNS = "0";
-      obj.config.zhcnh_thread_sync.ZHBackUpIP_Switch_Open = "0";
-      obj.config.zhcnh_thread_sync.dns_ip_detector_operation_lock = "1";
-      obj.config.zhcnh_thread_sync.ZHHTTPSessionManager_setupZHHTTPHeaderField = "1";
-    }
-    obj.config.zvideo_max_number = 1;
-    obj.config.is_show_followguide_alert = false;
-  }
-} else if (url.includes("/commercial_api/app_float_layer")) {
-  // 悬浮图标
-  if (obj?.feed_egg) {
-    delete obj.feed_egg;
-  }
-} else if (url.includes("/feed/render/tab/config")) {
-  // 首页二级标签 白名单 live直播 edu人工智能AI
-  if (obj?.selected_sections?.length > 0) {
-    obj.selected_sections = obj.selected_sections.filter((i) => ["recommend", "section"]?.includes(i?.tab_type));
-  }
-} else if (url.includes("/moments_v3")) {
-  if (obj?.data?.length > 0) {
-    obj.data = obj.data.filter((i) => !i?.title?.includes("为您推荐"));
-  }
-} else if (url.includes("/next-bff")) {
-  if (obj?.data?.length > 0) {
-    obj.data = obj.data.filter(
-      (i) =>
-        !(
-          i?.origin_data?.type?.includes("ad") ||
-          i?.origin_data?.resource_type?.includes("ad") ||
-          i?.origin_data?.next_guide?.title?.includes("推荐")
-        )
-    );
-  }
-} else if (url.includes("/next-data")) {
-  if (obj?.data?.data?.length > 0) {
-    obj.data.data = obj.data.data.filter((i) => !(i?.type?.includes("ad") || i?.data?.answer_type?.includes("PAID")));
-  }
-} else if (url.includes("/next-render")) {
-  if (obj?.data?.length > 0) {
-    obj.data = obj.data.filter(
-      (i) =>
-        !(
-          i?.adjson ||
-          i?.biz_type_list?.includes("article") ||
-          i?.biz_type_list?.includes("content") ||
-          i?.business_type?.includes("paid") ||
-          i?.section_info ||
-          i?.tips ||
-          i?.type?.includes("ad")
-        )
-    );
-  }
-} else if (url.includes("/questions/")) {
-  // 问题回答列表
-  delete obj.ad_info;
-  delete obj.data.ad_info;
-  delete obj.query_info;
-  if (obj?.data?.length > 0) {
-    obj.data = obj.data.filter((i) => !i?.target?.answer_type?.includes("paid"));
-  }
-} else if (url.includes("/root/tab")) {
-  // 首页一级标签 白名单
-  if (obj?.tab_list?.length > 0) {
-    obj.tab_list = obj.tab_list.filter((i) => ["follow", "hot", "recommend"]?.includes(i?.tab_type));
-  }
-} else if (url.includes("/topstory/hot-lists/everyone-seeing")) {
-  // 热榜信息流
-  if (obj?.data?.data?.length > 0) {
-    // 合作推广
-    obj.data.data = obj.data.data.filter((i) => !i.target?.metrics_area?.text?.includes("合作推广"));
-  }
-} else if (url.includes("/topstory/hot-lists/total")) {
-  // 热榜排行榜
-  if (obj?.data?.length > 0) {
-    // 品牌甄选
-    obj.data = obj.data.filter((i) => !i.hasOwnProperty("ad"));
-  }
-} else if (url.includes("/topstory/recommend")) {
-  // 推荐信息流
-  if (obj?.data?.length > 0) {
-    obj.data = obj.data.filter((i) => {
-      if (i.type === "market_card" && i.fields?.header?.url && i.fields.body?.video?.id) {
-        let videoID = getUrlParamValue(item.fields.header.url, "videoID");
-        if (videoID) {
-          i.fields.body.video.id = videoID;
-        }
-      } else if (i.type === "common_card") {
-        if (i.extra?.type === "drama") {
-          // 直播内容
-          return false;
-        } else if (i.extra?.type === "zvideo") {
-          // 推广视频
-          let videoUrl = i.common_card.feed_content.video.customized_page_url;
-          let videoID = getUrlParamValue(videoUrl, "videoID");
-          if (videoID) {
-            i.common_card.feed_content.video.id = videoID;
+    } else if (url.includes("/api/cloud/config/all")) {
+      // 全局配置
+      if (obj?.data?.configs?.length > 0) {
+        for (let i of obj.data.configs) {
+          if (i?.configKey === "feed_gray_theme") {
+            if (i?.configValue) {
+              i.configValue.start_time = 3818332800; // Unix 时间戳 2090-12-31 00:00:00
+              i.configValue.end_time = 3818419199; // Unix 时间戳 2090-12-31 23:59:59
+              i.status = false;
+            }
+          } else if (i?.configKey === "feed_top_res") {
+            // 首页顶部背景图
+            if (i?.configValue) {
+              i.configValue.start_time = 3818332800; // Unix 时间戳 2090-12-31 00:00:00
+              i.configValue.end_time = 3818419199; // Unix 时间戳 2090-12-31 23:59:59
+            }
           }
-        } else if (i.common_card?.feed_content?.video?.id) {
-          let search = '"feed_content":{"video":{"id":';
-          let str = $response.body.substring($response.body.indexOf(search) + search.length);
-          let videoID = str.substring(0, str.indexOf(","));
-          i.common_card.feed_content.video.id = videoID;
-        } else if (i.common_card?.footline?.elements?.[0]?.text?.panel_text?.includes("广告")) {
-          return false;
-        } else if (i.common_card?.feed_content?.source_line?.elements?.[1]?.text?.panel_text?.includes("盐选")) {
-          return false;
-        } else if (i?.promotion_extra) {
-          // 营销信息
-          return false;
         }
-        return true;
-      } else if (i.type?.includes("aggregation_card")) {
-        // 横排卡片 知乎热榜
-        return false;
-      } else if (i.type === "feed_advert") {
-        // 伪装成正常内容的卡片
-        return false;
       }
-      return true;
+    } else if (url.includes("/api/v4/answers")) {
+      delete obj.data;
+      delete obj.paging;
+    } else if (url.includes("/api/v4/articles")) {
+      const item = ["ad_info", "paging", "recommend_info"];
+      item.forEach((i) => {
+        delete obj[i];
+      });
+    } else if (url.includes("/appcloud2.zhihu.com/v3/config")) {
+      delete obj.config.hp_channel_tab;
+      if (obj?.config) {
+        if (obj.config?.homepage_feed_tab) {
+          obj.config.homepage_feed_tab.tab_infos = obj.config.homepage_feed_tab.tab_infos.filter((i) => {
+            if (i.tab_type === "activity_tab") {
+              i.start_time = "3818332800"; // Unix 时间戳 2090-12-31 00:00:00
+              i.end_time = "3818419199"; // Unix 时间戳 2090-12-31 23:59:59
+              return true;
+            } else {
+              return false;
+            }
+          });
+        }
+        if (obj.config?.zombie_conf) {
+          obj.config.zombie_conf.zombieEnable = false;
+        }
+        if (obj.config?.gray_mode) {
+          obj.config.gray_modeenable = false;
+          obj.config.gray_mode.start_time = "3818332800"; // Unix 时间戳 2090-12-31 00:00:00
+          obj.config.gray_mode.end_time = "3818419199"; // Unix 时间戳 2090-12-31 23:59:59
+        }
+        if (obj.config?.zhcnh_thread_sync) {
+          obj.config.zhcnh_thread_sync.LocalDNSSetHostWhiteList = [];
+          obj.config.zhcnh_thread_sync.isOpenLocalDNS = "0";
+          obj.config.zhcnh_thread_sync.ZHBackUpIP_Switch_Open = "0";
+          obj.config.zhcnh_thread_sync.dns_ip_detector_operation_lock = "1";
+          obj.config.zhcnh_thread_sync.ZHHTTPSessionManager_setupZHHTTPHeaderField = "1";
+        }
+        obj.config.zvideo_max_number = 1;
+        obj.config.is_show_followguide_alert = false;
+      }
+    } else if (url.includes("/commercial_api/app_float_layer")) {
+      // 悬浮图标
+      if (obj?.feed_egg) {
+        delete obj.feed_egg;
+      }
+    } else if (url.includes("/feed/render/tab/config")) {
+      // 首页二级标签 白名单 live直播 edu人工智能AI
+      if (obj?.selected_sections?.length > 0) {
+        obj.selected_sections = obj.selected_sections.filter((i) => ["recommend", "section"]?.includes(i?.tab_type));
+      }
+    } else if (url.includes("/moments_v3")) {
+      if (obj?.data?.length > 0) {
+        obj.data = obj.data.filter((i) => !i?.title?.includes("为您推荐"));
+      }
+    } else if (url.includes("/next-bff")) {
+      if (obj?.data?.length > 0) {
+        obj.data = obj.data.filter(
+          (i) =>
+            !(
+              i?.origin_data?.type?.includes("ad") ||
+              i?.origin_data?.resource_type?.includes("ad") ||
+              i?.origin_data?.next_guide?.title?.includes("推荐")
+            )
+        );
+      }
+    } else if (url.includes("/next-data")) {
+      if (obj?.data?.data?.length > 0) {
+        obj.data.data = obj.data.data.filter((i) => !(i?.type?.includes("ad") || i?.data?.answer_type?.includes("PAID")));
+      }
+    } else if (url.includes("/next-render")) {
+      if (obj?.data?.length > 0) {
+        obj.data = obj.data.filter(
+          (i) =>
+            !(
+              i?.adjson ||
+              i?.biz_type_list?.includes("article") ||
+              i?.biz_type_list?.includes("content") ||
+              i?.business_type?.includes("paid") ||
+              i?.section_info ||
+              i?.tips ||
+              i?.type?.includes("ad")
+            )
+        );
+      }
+    } else if (url.includes("/questions/")) {
+      // 问题回答列表
+      delete obj.ad_info;
+      if (obj.data && typeof obj.data === "object") delete obj.data.ad_info;
+      delete obj.query_info;
+      if (obj?.data?.length > 0) {
+        obj.data = obj.data.filter((i) => !i?.target?.answer_type?.includes("paid"));
+      }
+    } else if (url.includes("/root/tab")) {
+      // 首页一级标签 白名单
+      if (obj?.tab_list?.length > 0) {
+        obj.tab_list = obj.tab_list.filter((i) => ["follow", "hot", "recommend"]?.includes(i?.tab_type));
+      }
+    } else if (url.includes("/topstory/hot-lists/everyone-seeing")) {
+      // 热榜信息流
+      if (obj?.data?.data?.length > 0) {
+        // 合作推广
+        obj.data.data = obj.data.data.filter((i) => !i.target?.metrics_area?.text?.includes("合作推广"));
+      }
+    } else if (url.includes("/topstory/hot-lists/total")) {
+      // 热榜排行榜
+      if (obj?.data?.length > 0) {
+        // 品牌甄选
+        obj.data = obj.data.filter((i) => !i.hasOwnProperty("ad"));
+      }
+    } else if (url.includes("/topstory/recommend")) {
+      cleanRecommendation(obj, json.number);
+    } else if (new RegExp("^https:\\/\\/api\\.zhihu\\.com\\/comment_v5\\/(?:answers|articles|pins)\\/\\d+\\/root_comment\\/?(?:[?#]|$)").test(url)) {
+      if (obj.plugin_info?.plugin_asset) delete obj.plugin_info;
+      if (Array.isArray(obj.ad_plugin_infos) && obj.ad_plugin_infos.length) obj.ad_plugin_infos = [];
+    }
+
+    if (JSON.stringify(obj) === original) return $done({});
+    return $done({ body: json.stringify(obj) });
+  } catch (_) {
+    return $done({});
+  }
+
+  function cleanRecommendation(obj, exactNumber) {
+    // 新旧推荐列表的广告字段参考 Gjf-fff/RejectAD。
+    const listKeys = ["data", "dataV1"].filter(key => Array.isArray(obj[key]));
+    const ids = item => {
+      const extra = item?.extra;
+      const business = asObject(extra?.business_ext_map);
+      const scm = asObject(item?.unify_content?.scm);
+      return [extra?.content_id, business.contentId, business.contentToken, scm.content_id, scm.content_token]
+        .filter(id => (typeof id === "string" && id !== "") || typeof id === "number")
+        .map(id => String(exactNumber(id)));
+    };
+    const isAd = item => {
+      const extra = item?.extra;
+      const content = item?.unify_content;
+      const biz = asObject(content?.biz_ext);
+      const rec = asObject(content?.rec);
+      return item?.type === "feed_advert" || hasPromotion(extra?.promotion) || hasPromotion(biz.promotion) ||
+        asObject(extra?.business_ext_map).deliver_type === "ZPlus" || rec.deliver_type === "ZPlus" ||
+        rec.source_type === "TS_SOURCE_EXTRA_PROMOTION" ||
+        (Array.isArray(content?.tags) && content.tags.some(tag => tag?.code === "commercial_content_plugin_ad_tag"));
+    };
+    const adIds = new Set();
+    const candidates = new Map(listKeys.map(key => [key, obj[key].map(item => {
+      const ad = isAd(item);
+      const keys = ids(item);
+      if (ad) keys.forEach(id => adIds.add(id));
+      return { item, ad, keys };
+    })]));
+    for (const key of listKeys) {
+      const next = [];
+      for (const { item, ad, keys } of candidates.get(key)) {
+        if (ad || keys.some(id => adIds.has(id))) continue;
+        if (key === "data" && item) {
+          if (item.type === "common_card") {
+            const card = item.common_card;
+            if (item.extra?.type === "drama" || item.promotion_extra ||
+                card?.footline?.elements?.[0]?.text?.panel_text?.includes("广告") ||
+                card?.feed_content?.source_line?.elements?.[1]?.text?.panel_text?.includes("盐选")) continue;
+            const video = card?.feed_content?.video;
+            const videoID = item.extra?.type === "zvideo" ? getUrlParamValue(video?.customized_page_url, "videoID") : undefined;
+            if (video && videoID) video.id = videoID;
+          } else if (typeof item.type === "string" && item.type.includes("aggregation_card")) continue;
+          else if (item.type === "market_card") {
+            const video = item.fields?.body?.video;
+            const videoID = getUrlParamValue(item.fields?.header?.url, "videoID");
+            if (video?.id && videoID) video.id = videoID;
+          }
+        }
+        next.push(item);
+      }
+      obj[key] = next;
+    }
+  }
+
+  function asObject(value) {
+    if (typeof value === "string") {
+      try { value = JSON.parse(value); } catch (_) { return {}; }
+    }
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  }
+
+  function hasPromotion(value) {
+    if (typeof value === "string") return !/^(?:|null|\{\}|\[\])$/i.test(value.trim());
+    return Object.keys(asObject(value)).length > 0;
+  }
+
+  function getUrlParamValue(url, queryName) {
+    if (typeof url !== "string" || !url.includes("?")) return undefined;
+    return Object.fromEntries(
+      url
+        .substring(url.indexOf("?") + 1)
+        .split("&")
+        .map((pair) => pair.split("="))
+    )[queryName];
+  }
+
+  // 大整数保留代码沿用本仓库 Reddit 脚本。
+  function losslessJSON(text) {
+    var prefix = "__mihomo_json_number_", originals = Object.create(null), count = 0;
+    // 字符串也可能用 Unicode 转义拼出标记，选前先解码这些 ASCII 字符。
+    var decoded = text.replace(/\\u([0-9a-f]{4})/gi, function (_, hex) {
+      return String.fromCharCode(parseInt(hex, 16));
     });
-    fixPos(obj.data);
+    while (decoded.indexOf(prefix) !== -1) prefix += "_";
+    // 只保护值位置的数字，跳过字符串和非法数字键，仍由 JSON.parse 校验语法。
+    function parse(value) {
+      var protectedText = value.replace(/"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?(?=[ \t\r\n]*(?:[,}\]]|$))/g, function (token) {
+        if (token.charAt(0) === '"' || Math.abs(Number(token)) <= 9007199254740991) return token;
+        var marker = prefix + count++;
+        originals[marker] = token;
+        return '"' + marker + '"';
+      });
+      return JSON.parse(protectedText);
+    }
+    var markers = new RegExp('"' + prefix + '[0-9]+"', "g");
+    return {
+      value: parse(text),
+      number: function (value) {
+        return typeof value === "string" && Object.prototype.hasOwnProperty.call(originals, value) ? originals[value] : value;
+      },
+      stringify: function (value) {
+        return JSON.stringify(value).replace(markers, function (token) {
+          return originals[token.slice(1, -1)];
+        });
+      }
+    };
   }
-}
-
-$done({ body: JSON.stringify(obj) });
-
-// 修复offset
-function fixPos(arr) {
-  for (let i = 0; i < arr.length; i++) {
-    arr[i].offset = i + 1;
-  }
-}
-
-function getUrlParamValue(url, queryName) {
-  return Object.fromEntries(
-    url
-      .substring(url.indexOf("?") + 1)
-      .split("&")
-      .map((pair) => pair.split("="))
-  )[queryName];
-}
+})();
