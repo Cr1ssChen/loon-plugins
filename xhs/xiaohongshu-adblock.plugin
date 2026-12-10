@@ -23,22 +23,22 @@ AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT
 
 [Script]
 # 搜索页
-http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/search\/(banner|hot)_list script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书搜索横幅
-http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/search\/(hint|trending)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书搜索提示
-http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/search\/notes\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书搜索笔记
+http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/search\/(banner|hot)_list script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书搜索横幅
+http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/search\/(hint|trending)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书搜索提示
+http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/search\/notes\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书搜索笔记
 # 开屏广告
-http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/system_service\/config\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书开屏配置
-http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/system_service\/splash_config script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书开屏页
+http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/system_service\/config\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书开屏配置
+http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/system_service\/splash_config script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书开屏页
 # 详情页小部件
-http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/note\/widgets script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书详情部件
+http-response ^https?:\/\/edith\.xiaohongshu\.com\/api\/sns\/v\d\/note\/widgets script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书详情部件
 # 图片与视频水印
-http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d\/note\/(imagefeed|live_photo\/save) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书笔记图片
-http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d\/(followfeed|homefeed)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书关注信息流
-http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/(v2\/note\/feed|v3\/note\/videofeed)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书笔记信息流
-http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/(v4\/note\/videofeed|v10\/note\/video\/save)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书视频信息流
+http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d\/note\/(imagefeed|live_photo\/save) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书笔记图片
+http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/v\d\/(followfeed|homefeed)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书关注信息流
+http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/(v2\/note\/feed|v3\/note\/videofeed)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书笔记信息流
+http-response ^https?:\/\/(edith|rec|www)\.xiaohongshu\.com\/api\/sns\/(v4\/note\/videofeed|v10\/note\/video\/save)\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书视频信息流
 # 评论区去水印
-http-response ^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v5\/note\/comment\/list\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书评论列表
-http-response ^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/interaction\/comment\/video\/download\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-audit,requires-body=true,timeout=60,tag=小红书评论视频
+http-response ^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v5\/note\/comment\/list\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书评论列表
+http-response ^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/interaction\/comment\/video\/download\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/xhs/xiaohongshu-adblock.js?v=20261210-feed-cache,requires-body=true,timeout=60,tag=小红书评论视频
 
 [MITM]
 hostname = www.xiaohongshu.com, edith.xiaohongshu.com, ci.xiaohongshu.com, rec.xiaohongshu.com
