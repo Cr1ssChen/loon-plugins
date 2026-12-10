@@ -9,7 +9,7 @@ if (url.includes("/answers/v2/") || url.includes("/articles/v2/")) {
   if (obj?.third_business?.related_queries?.queries?.length > 0) {
     obj.third_business.related_queries.queries = [];
   }
-} else if (url.includes("/api/cloud/zhihu/config/all")) {
+} else if (url.includes("/api/cloud/config/all")) {
   // 全局配置
   if (obj?.data?.configs?.length > 0) {
     for (let i of obj.data.configs) {

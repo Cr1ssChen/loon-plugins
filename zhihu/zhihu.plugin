@@ -52,21 +52,20 @@ IP-CIDR,103.41.167.237/32,REJECT,no-resolve
 
 [Script]
 # 首页 - 悬浮图标、顶部横幅、开屏广告、关注页推荐、推荐信息流、热榜信息流、热榜直播、回答底部卡片、精简顶部标签
-http-response ^https:\/\/(?:api|page-info)\.zhihu\.com\/(?:answers|articles)\/v2\/\d+ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎回答与文章详情
-http-response ^https:\/\/api\.zhihu\.com\/commercial_api\/app_float_layer script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎首页悬浮层
-http-response ^https:\/\/api\.zhihu\.com\/feed\/render\/tab\/config\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎首页信息流标签
-http-response ^https:\/\/api\.zhihu\.com\/(?:moments_v3|topstory\/hot-lists\/total|topstory\/recommend) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎首页推荐与热榜
-http-response ^https:\/\/api\.zhihu\.com\/root\/tab script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎精简顶部标签
-http-response ^https:\/\/api\.zhihu\.com\/v2\/topstory\/hot-lists\/everyone-seeing\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎大家都在看
+http-response ^https:\/\/(?:api|page-info)\.zhihu\.com\/(?:answers|articles)\/v2\/\d+ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎回答与文章详情
+http-response ^https:\/\/api\.zhihu\.com\/commercial_api\/app_float_layer script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎首页悬浮层
+http-response ^https:\/\/api\.zhihu\.com\/feed\/render\/tab\/config\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎首页信息流标签
+http-response ^https:\/\/api\.zhihu\.com\/(?:moments_v3|topstory\/hot-lists\/total|topstory\/recommend) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎首页推荐与热榜
+http-response ^https:\/\/api\.zhihu\.com\/root\/tab script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎精简顶部标签
+http-response ^https:\/\/api\.zhihu\.com\/v2\/topstory\/hot-lists\/everyone-seeing\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎大家都在看
 # 会员页面 - 弹窗、悬浮动图
-http-response ^https:\/\/api\.zhihu\.com\/bazaar\/vip_tab\/header\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎会员页顶部
 # 回答详情页 - 评论区顶部、下一个回答
-http-response ^https:\/\/api\.zhihu\.com\/next-(?:bff|data|render) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎回答详情页推荐
-http-response ^https:\/\/api\.zhihu\.com\/questions\/\d+(?:\/answers|\/feeds|\?include=) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎问题详情页推荐
-http-response ^https:\/\/www\.zhihu\.com\/api\/v4\/(?:articles|answers)\/\d+\/recommendations?\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎网页详情页推荐
+http-response ^https:\/\/api\.zhihu\.com\/next-(?:bff|data|render) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎回答详情页推荐
+http-response ^https:\/\/api\.zhihu\.com\/questions\/\d+(?:\/answers|\/feeds|\?include=) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎问题详情页推荐
+http-response ^https:\/\/www\.zhihu\.com\/api\/v4\/(?:articles|answers)\/\d+\/recommendations?\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎网页详情页推荐
 # 其他 - 服务器推送配置
-http-response ^https:\/\/appcloud2\.zhihu\.com\/v3\/config script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎云端配置
-http-response ^https:\/\/m-cloud\.zhihu\.com\/api\/cloud\/config\/all\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js,requires-body=true,tag=知乎移动云端配置
+http-response ^https:\/\/appcloud2\.zhihu\.com\/v3\/config script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎云端配置
+http-response ^https:\/\/m-cloud\.zhihu\.com\/api\/cloud\/config\/all\? script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/zhihu/zhihu.js?v=20261210-audit,requires-body=true,tag=知乎移动云端配置
 
 [MITM]
 hostname = api.zhihu.com, www.zhihu.com, appcloud2.zhihu.com, m-cloud.zhihu.com, zhuanlan.zhihu.com, link.zhihu.com, page-info.zhihu.com, zhstatic.zhihu.com
