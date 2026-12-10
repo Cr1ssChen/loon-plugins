@@ -16,10 +16,15 @@
       delete obj.ad_info;
       // 可莉：文章末尾的相关圈子由 ring_info 提供。
       delete obj.ring_info;
-    } else if (url.includes("/answers/v2/")) {
-      // 2024-04-29 新版知乎 回答列表下的相关提问
-      if (obj?.third_business?.related_queries?.queries?.length > 0) {
-        obj.third_business.related_queries.queries = [];
+    } else if (/^https:\/\/(?:api|page-info)\.zhihu\.com\/answers\/v\d+\/\d+\/?(?:\?|$)/.test(url)) {
+      delete obj.ring_info;
+      const business = obj.third_business;
+      if (business && typeof business === "object") {
+        // ddgksf2013：回答底部的相关圈子也会出现在 third_business.ring。
+        delete business.ring;
+        if (business.related_queries?.queries?.length > 0) {
+          business.related_queries.queries = [];
+        }
       }
     } else if (/^https:\/\/api\.zhihu\.com\/people\/(?:self|homepage_entry_v\d+)\/?(?:\?|$)/.test(url)) {
       // RedCognitio：个人主页分别通过 vip_info 和 kvip_info 下发两个会员入口。
