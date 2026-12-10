@@ -14,6 +14,8 @@
       // 可莉：移除文章的底部商业模块。
       delete obj.third_business;
       delete obj.ad_info;
+      // 可莉：文章末尾的相关圈子由 ring_info 提供。
+      delete obj.ring_info;
     } else if (url.includes("/answers/v2/")) {
       // 2024-04-29 新版知乎 回答列表下的相关提问
       if (obj?.third_business?.related_queries?.queries?.length > 0) {
