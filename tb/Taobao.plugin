@@ -1,5 +1,5 @@
 #!name=淘宝
-#!desc=移除开屏与弹窗广告，精简首页、搜索、闪购、买药、菜鸟驿站和导购推荐流。可隐藏88VIP图标选项。
+#!desc=移除开屏与弹窗广告，精简首页、搜索、闪购、买药、菜鸟驿站和导购推荐流。可隐藏「我的淘宝」领券中心卡片。可隐藏88VIP图标选项。
 #!category=去广告
 #!author=杏九,LeBrun404
 #!homepage=https://github.com/xingjiu29/Taobao/blob/4f34d45098fe9414fe19d3df0cacb62b9edd5f09/TaobaoGuide.plugin
@@ -8,6 +8,7 @@
 
 
 [Argument]
+mine_hide_coupon_card = switch,true,tag=我的淘宝隐藏领券中心,desc=仅处理导购网关返回的领券中心卡片
 hide_home_icon_bar = switch,true,tag=首页隐藏金刚区图标栏
 tab_hide_shangou = switch,true,tag=隐藏顶栏「闪购」
 tab_hide_guobu = switch,true,tag=隐藏顶栏「国补」
@@ -80,12 +81,13 @@ DOMAIN-SUFFIX,ele.me,DIRECT
 ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.com\.cainiao\.pickup\.user\.queryusergrowthadvertise\/ reject-dict
 
 [Script]
-http-response ^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.cloudvideo\.video\.query(?:[\/?]|$) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-chaowan, requires-body=true, timeout=5, tag=淘宝开屏视频精简
-http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-chaowan, requires-body=true, timeout=5, tag=淘宝导购推荐流净化
-http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.wireless\.home\.(?:newface\.(?:awesome|stream)\.(?:get|newget)|awesome\.(?:get|recommend|homepage\.recommend|update)|refresh)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-chaowan, requires-body=true, timeout=10, argument=[{hide_home_icon_bar},{tab_hide_shangou},{tab_hide_guobu},{tab_hide_double12},{tab_hide_fliggy},{tab_hide_chuanda},{tab_hide_jujia},{tab_hide_meishi},{tab_hide_shuma},{tab_hide_xinpin},{tab_hide_yundong},{tab_hide_meizhuang},{tab_hide_huwai},{tab_hide_muying},{tab_hide_qiche},{tab_hide_yuanchandi},{tab_hide_chaowan}], tag=淘宝首页精简
-http-response ^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev1(?:\.meishi)?|channel\.eat\.homepagev1|card\.carddatarecallfacade|newretail\.drug\.channelv1(?:\.collection)?)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-chaowan, requires-body=true, timeout=15, tag=淘宝闪购与买药精简
-http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.wirelessrecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-chaowan, requires-body=true, timeout=10, tag=淘宝搜索精简
-http-response ^https:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.vipshop\.blackvip\.benefit\.manage\.page\.render\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-chaowan, requires-body=true, timeout=5, argument=[{hide_88vip_icon}], enable={hide_88vip_icon}, tag=淘宝隐藏88VIP图标
+http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|stream|pageback\.stream))?|mclaren\.menue\.(?:get|general\.view)|volvo\.mytaobao)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=8, enable={mine_hide_coupon_card}, tag=淘宝我的领券中心精简
+http-response ^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.cloudvideo\.video\.query(?:[\/?]|$) script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=5, tag=淘宝开屏视频精简
+http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=5, tag=淘宝导购推荐流净化
+http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.wireless\.home\.(?:newface\.(?:awesome|stream)\.(?:get|newget)|awesome\.(?:get|recommend|homepage\.recommend|update)|refresh)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=10, argument=[{hide_home_icon_bar},{tab_hide_shangou},{tab_hide_guobu},{tab_hide_double12},{tab_hide_fliggy},{tab_hide_chuanda},{tab_hide_jujia},{tab_hide_meishi},{tab_hide_shuma},{tab_hide_xinpin},{tab_hide_yundong},{tab_hide_meizhuang},{tab_hide_huwai},{tab_hide_muying},{tab_hide_qiche},{tab_hide_yuanchandi},{tab_hide_chaowan}], tag=淘宝首页精简
+http-response ^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev1(?:\.meishi)?|channel\.eat\.homepagev1|card\.carddatarecallfacade|newretail\.drug\.channelv1(?:\.collection)?)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=15, tag=淘宝闪购与买药精简
+http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.wirelessrecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=10, tag=淘宝搜索精简
+http-response ^https:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.vipshop\.blackvip\.benefit\.manage\.page\.render\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/Taobao.js?v=20261210-mine-coupon, requires-body=true, timeout=5, argument=[{hide_88vip_icon}], enable={hide_88vip_icon}, tag=淘宝隐藏88VIP图标
 
 [Mitm]
 hostname = acs.m.taobao.com, guide-acs.m.taobao.com, waimai-guide.ele.me, poplayer.template.alibaba.com

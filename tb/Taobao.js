@@ -758,6 +758,62 @@
     return;
   }
 
+  function hideMineCouponCard(root) {
+    const data = root?.data;
+    if (!data || typeof data !== "object" ||
+        (Array.isArray(root.ret) && !root.ret.some(code => typeof code === "string" && code.startsWith("SUCCESS")))) return false;
+
+    const protectedModule = /header|benefit|asset|user|order|tool/i;
+    const couponName = name => typeof name === "string" && /couponcard|couponcenter/i.test(name) && !protectedModule.test(name);
+    const removed = new Set();
+    for (const modules of [data.hierarchyData, data.data]) {
+      if (!modules || typeof modules !== "object" || Array.isArray(modules)) continue;
+      for (const [key, module] of Object.entries(modules)) {
+        if (protectedModule.test(key)) continue;
+        const text = collectText(module, 900);
+        if (/我的订单|待付款|待收货|全部权益/.test(text) ||
+            (text.includes("收藏") && text.includes("足迹"))) continue;
+        if (couponName(key) || /领券中心/.test(text)) {
+          removed.add(key);
+          delete modules[key];
+        }
+      }
+    }
+
+    let changed = removed.size > 0;
+    const isRemoved = item => {
+      const names = typeof item === "string" ? [item] : [item?.moduleName, item?.name, item?.moduleId];
+      return names.some(name => removed.has(name) || couponName(name));
+    };
+    function cleanReferences(items) {
+      const kept = [];
+      for (const item of items) {
+        if (isRemoved(item)) { changed = true; continue; }
+        if (!Array.isArray(item)) { kept.push(item); continue; }
+        const children = cleanReferences(item);
+        if (children.length || !item.length) kept.push(children);
+      }
+      return kept;
+    }
+    if (Array.isArray(data.hierarchy)) data.hierarchy = cleanReferences(data.hierarchy);
+    else if (data.hierarchy?.structure && removed.size) {
+      data.hierarchy.structure = stripStructureKeys(data.hierarchy.structure, removed);
+    }
+    if (Array.isArray(data.pagebackContext?.components)) {
+      data.pagebackContext.components = cleanReferences(data.pagebackContext.components);
+    }
+    return changed;
+  }
+
+  // 导购模式只清理领券中心，其余「我的淘宝」数据保留。
+  if (new RegExp("^https?:\\/\\/(?:acs|guide-acs)\\.m\\.taobao\\.com\\/gw\\/mtop\\.taobao\\.(?:reborn\\.mclaren(?:\\.(?:async|stream|pageback\\.stream))?|mclaren\\.menue\\.(?:get|general\\.view)|volvo\\.mytaobao)\\/").test(url)) {
+    if (rawBody.startsWith("id:") || rawBody.startsWith("event:") || rawBody.includes("\nevent:")) {
+      const out = handleSSEBody(rawBody, hideMineCouponCard);
+      if (out) return $done({ body: out });
+    } else if (processSingleJson(hideMineCouponCard)) return;
+    return $done({});
+  }
+
   if (lowerUrl.includes("mtop.taobao.reborn.mclaren") ||
       lowerUrl.includes("mtop.taobao.mclaren.menue") ||
       lowerUrl.includes("mtop.taobao.volvo.mytaobao")) {
