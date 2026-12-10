@@ -77,6 +77,7 @@
     "tab_hide_muying",
     "tab_hide_qiche",
     "tab_hide_yuanchandi",
+    "tab_hide_chaowan",
     "mine_hide_coupon_card",
   ];
 
@@ -224,6 +225,7 @@
     if (CFG.tab_hide_muying && (tid === "pindao_0007" || txt === "母婴")) return true;
     if (CFG.tab_hide_qiche && (tid === "pindao_car" || txt === "汽车")) return true;
     if (CFG.tab_hide_yuanchandi && (tid === "pindao_yuanchandi" || txt === "原产地")) return true;
+    if (CFG.tab_hide_chaowan && [txt, tab.title, tab.name].some(label => typeof label === "string" && label.trim() === "潮玩")) return true;
     return false;
   }
 
