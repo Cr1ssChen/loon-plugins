@@ -1,10 +1,10 @@
 #!name=京东
-#!desc=移植 JDPure v19，清理京东和京东外卖的指定广告与界面元素，并隐藏商品页直播讲解、拦截直播详情和拉流。首次捕获慢慢买认证后，可在京东价格趋势页直接查看历史价格。特价、新品和钱包可在 Loon 插件设置或京东「我的 → 设置 → 去广告设置」中调整。
+#!desc=移植 JDPure v19，清理京东和京东外卖的指定广告与界面元素，并隐藏商品页直播讲解、拦截直播详情和拉流。首次捕获慢慢买认证后，可在京东价格趋势页直接查看历史价格。特价和新品可在京东「我的 → 设置 → 去广告设置」中调整，钱包由 Loon 插件开关控制。
 #!category=去广告
 #!author=Hey-sayiwanna,LeBrun404
 #!homepage=https://github.com/Hey-sayiwanna/Surge-Modules/blob/main/JDPure.sgmodule
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/53/22/1f/53221f38-119f-2d37-6bef-b1c9ee47b1d9/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.jpg
-#!date=2026-12-09
+#!date=2026-12-10
 
 
 [Argument]
@@ -86,11 +86,11 @@ response if ${url} ~= /^https?:\/\/storage\.360buyimg\.com\/appcartsoa\/(?:clien
 *.jddebug.com = 0.0.0.0
 
 [Script]
-request if ${url} ~= /^https:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/baoliao\/center\/menu(?:\?[^#]*)?$/i && ${request.method} == "POST" then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261207-3") with enable=${manmanbuy_capture}, timeout=5, requires_body=true, tag="慢慢买认证捕获"
-response if ${url} ~= /^https:\/\/in\.m\.jd\.com\/product\/graphext\/\d+\.html(?:\?[^#]*)?$/i && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^text\/html(?:\s*;|$)/i then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261207-3") with enable=${manmanbuy_history}, timeout=18, requires_body=true, tag="京东页内价格趋势"
-response if ${url} ~= /^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf)(?:&|$)/ then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261207-3", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=8, requires_body=true, tag="JDPure-Core"
-request if ${url} ~= /^https?:\/\/pro\.m\.jd\.com\/jdpure\// then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261207-3", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=10, requires_body=true, tag="JDPure-Settings"
-response if ${url} ~= /^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\// then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261207-3", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=8, requires_body=true, tag="JDPure-H5"
+request if ${url} ~= /^https:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/baoliao\/center\/menu(?:\?[^#]*)?$/i && ${request.method} == "POST" then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-wallet") with enable=${manmanbuy_capture}, timeout=5, requires_body=true, tag="慢慢买认证捕获"
+response if ${url} ~= /^https:\/\/in\.m\.jd\.com\/product\/graphext\/\d+\.html(?:\?[^#]*)?$/i && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^text\/html(?:\s*;|$)/i then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-wallet") with enable=${manmanbuy_history}, timeout=18, requires_body=true, tag="京东页内价格趋势"
+response if ${url} ~= /^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf)(?:&|$)/ then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-wallet", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=8, requires_body=true, tag="JDPure-Core"
+request if ${url} ~= /^https?:\/\/pro\.m\.jd\.com\/jdpure\// then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-wallet", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=10, requires_body=true, tag="JDPure-Settings"
+response if ${url} ~= /^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\// then script("https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/jd/JDPure-Loon.js?v=20261210-wallet", {${top_keep_tejia}, ${top_keep_new}, ${keep_wallet}}) with timeout=8, requires_body=true, tag="JDPure-H5"
 
 [Mitm]
 hostname = api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, sh.jd.com, ccc-x.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com, in.m.jd.com, apapia-sqk-weblogic.manmanbuy.com

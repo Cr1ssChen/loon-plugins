@@ -1,0 +1,91 @@
+#!name=淘宝
+#!desc=移除开屏与弹窗广告，精简首页、搜索、闪购、买药、菜鸟驿站和导购推荐流。可选显示88VIP图标入口。
+#!category=去广告
+#!author=杏九、LeBrun404
+#!homepage=https://github.com/xingjiu29/Taobao/blob/4f34d45098fe9414fe19d3df0cacb62b9edd5f09/TaobaoGuide.plugin
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f7/13/a5/f713a5cd-9316-f7f3-9802-fbad55762c04/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/256x256bb.png
+#!date=2026-12-10
+#!loon_version=3.5.4(1025)
+
+# 88VIP 图标字段参考 gholts https://github.com/gholts/surge/blob/main/scripts/taobao/icon.js
+
+[Argument]
+hide_home_icon_bar = switch,true,tag=首页隐藏金刚区图标栏
+tab_hide_shangou = switch,true,tag=隐藏顶栏「闪购」
+tab_hide_guobu = switch,true,tag=隐藏顶栏「国补」
+tab_hide_double12 = switch,true,tag=隐藏顶栏「双12」
+tab_hide_fliggy = switch,true,tag=隐藏顶栏「飞猪」
+tab_hide_chuanda = switch,true,tag=隐藏顶栏「穿搭」
+tab_hide_jujia = switch,true,tag=隐藏顶栏「居家」
+tab_hide_meishi = switch,true,tag=隐藏顶栏「美食」
+tab_hide_shuma = switch,true,tag=隐藏顶栏「数码」
+tab_hide_xinpin = switch,true,tag=隐藏顶栏「新品」
+tab_hide_yundong = switch,true,tag=隐藏顶栏「运动」
+tab_hide_meizhuang = switch,true,tag=隐藏顶栏「美妆」
+tab_hide_huwai = switch,true,tag=隐藏顶栏「户外」
+tab_hide_muying = switch,true,tag=隐藏顶栏「母婴」
+tab_hide_qiche = switch,true,tag=隐藏顶栏「汽车」
+tab_hide_yuanchandi = switch,true,tag=隐藏顶栏「原产地」
+show_88vip_icon = switch,false,tag=允许选择88VIP图标,desc=仅处理图标设置页已返回的88VIP图标选项
+
+[Rule]
+AND,((DOMAIN,acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN,guide-acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN,waimai-guide.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN,acs.m.taobao.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,guide-acs.m.taobao.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,waimai-guide.ele.me),(PROTOCOL,QUIC)),REJECT
+DOMAIN,amdc.m.taobao.com,DIRECT
+DOMAIN,amdc.wapa.taobao.com,DIRECT
+DOMAIN,atoken.m.taobao.com,DIRECT
+DOMAIN,ossgw.alicdn.com,DIRECT
+DOMAIN,hudong.alicdn.com,DIRECT
+IP-CIDR,47.246.103.9/32,DIRECT,no-resolve
+IP-CIDR,47.246.103.10/32,DIRECT,no-resolve
+IP-CIDR,59.82.113.10/32,DIRECT,no-resolve
+IP-CIDR,59.82.113.39/32,DIRECT,no-resolve
+IP-CIDR,59.82.113.219/32,DIRECT,no-resolve
+IP-CIDR,59.82.113.252/32,DIRECT,no-resolve
+IP-CIDR,106.11.43.70/32,DIRECT,no-resolve
+IP-CIDR,106.11.43.138/32,DIRECT,no-resolve
+IP-CIDR,203.119.204.160/32,DIRECT,no-resolve
+DOMAIN-SUFFIX,tanx.com,REJECT
+DOMAIN,adashx.m.taobao.com,REJECT
+DOMAIN,h-adashx.ut.taobao.com,REJECT
+DOMAIN,adashbc.ut.taobao.com,REJECT
+DOMAIN,adashxgc.ut.taobao.com,REJECT
+DOMAIN,mtl.alibaba-inc.com,REJECT
+DOMAIN-SUFFIX,alicdn.com,DIRECT
+DOMAIN-SUFFIX,taobao.com,DIRECT
+DOMAIN-SUFFIX,tmall.com,DIRECT
+DOMAIN-SUFFIX,ele.me,DIRECT
+
+[Rewrite]
+^https?:\/\/(?:amdc\.(?:m|wapa)\.taobao\.com|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\/amdc\/mobileDispatch\?.*appkey=21380790 reject
+^https?:\/\/(?:(?:acs|guide-acs)\.m\.taobao\.com|waimai-guide\.ele\.me)\/gw\/ header-replace Accept-Encoding gzip
+^https?:\/\/(?:(?:acs|guide-acs)\.m\.taobao\.com|waimai-guide\.ele\.me)\/gw\/ header-del available-dictionary
+^https?:\/\/(?:(?:acs|guide-acs)\.m\.taobao\.com|waimai-guide\.ele\.me)\/gw\/ header-del x-zstd
+^https?:\/\/poplayer\.template\.alibaba\.com\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.wireless\.home\.splash\.awesome\.get\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.homepage\.miniapp\.secondfloor\.getconfig\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.auge\.delivery\.private\.popup\.control\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.social\.pop\.get\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.wireless\.home\.pop\.fatigue\.record\/ reject-dict
+^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.upp\.tbet\.(?:send|floatrodassetquery)\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.cainiao\.pickup\.xy\.query\.user\.growth\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.cnmd\.pickup\.ads\.show\.queryadvertisement\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.cnmd\.cnt\.netflow\.ads\.show\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.cnmd\.pickup\.ads\.reply\.replyexpose\.batch\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:cnt|cainiao\.nbnetflow)\.reply\.taouser\.expose\.mreply\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.cainiao\.pickup\.(?:identity\.popup\.getnextpopupforidentitycode|popup\.getnextpickuppopup|xiaoyuan\.queryorderawardpopup|xy\.resource\.home\.footer)\/ reject-dict
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.com\.cainiao\.pickup\.user\.queryusergrowthadvertise\/ reject-dict
+
+[Script]
+http-request ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/TaobaoGuide.js, requires-body=true, timeout=5, tag=淘宝导购推荐流净化
+http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.wireless\.home\.(?:newface\.(?:awesome|stream)\.(?:get|newget)|awesome\.(?:get|recommend|homepage\.recommend|update)|refresh)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/TaobaoGuide.js, requires-body=true, timeout=10, argument=[{hide_home_icon_bar},{tab_hide_shangou},{tab_hide_guobu},{tab_hide_double12},{tab_hide_fliggy},{tab_hide_chuanda},{tab_hide_jujia},{tab_hide_meishi},{tab_hide_shuma},{tab_hide_xinpin},{tab_hide_yundong},{tab_hide_meizhuang},{tab_hide_huwai},{tab_hide_muying},{tab_hide_qiche},{tab_hide_yuanchandi}], tag=淘宝首页精简
+http-response ^https?:\/\/waimai-guide\.ele\.me\/gw\/mtop\.alsc\.(?:eleme\.miniapp\.(?:collection\.)?homepagev1(?:\.meishi)?|channel\.eat\.homepagev1|card\.carddatarecallfacade|newretail\.drug\.channelv1(?:\.collection)?)\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/TaobaoGuide.js, requires-body=true, timeout=15, tag=淘宝闪购与买药精简
+http-response ^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.relationrecommend\.wirelessrecommend\.recommend\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/TaobaoGuide.js, requires-body=true, timeout=10, tag=淘宝搜索精简
+http-response ^https:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.vipshop\.blackvip\.benefit\.manage\.page\.render\/ script-path=https://raw.githubusercontent.com/LeBrun404/loon-plugins/main/tb/TaobaoGuide.js, requires-body=true, timeout=5, argument=[{show_88vip_icon}], enable={show_88vip_icon}, tag=淘宝88VIP图标
+
+[Mitm]
+hostname = acs.m.taobao.com, guide-acs.m.taobao.com, waimai-guide.ele.me, poplayer.template.alibaba.com

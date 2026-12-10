@@ -21,12 +21,20 @@ function jdpure() {
   const url = ($request && $request.url) || "";
   const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
-  // 京东设置页保存的值优先，其余使用 Loon 插件开关或内置默认值。
+  // 钱包由 Loon 开关控制。其他选项继续优先使用京东设置页的保存值。
   const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0 };
   const pluginArgs = typeof $argument === "undefined" ? null : $argument;
-  if (pluginArgs && typeof pluginArgs === "object") {
-    for (const key of Object.keys(args)) {
-      if (typeof pluginArgs[key] === "boolean") args[key] = Number(pluginArgs[key]);
+  const rawArgs = typeof pluginArgs === "string"
+    ? (() => { try { return JSON.parse(pluginArgs); } catch (_) { return null; } })()
+    : pluginArgs;
+  const keys = Object.keys(args);
+  let hasWalletSwitch = false;
+  if (rawArgs && typeof rawArgs === "object") {
+    for (const [index, key] of keys.entries()) {
+      const value = Array.isArray(rawArgs) ? rawArgs[index] : rawArgs[key];
+      if (!/^(?:true|false|0|1)$/i.test(String(value))) continue;
+      args[key] = /^(?:true|1)$/i.test(String(value)) ? 1 : 0;
+      if (key === "keep_wallet") hasWalletSwitch = true;
     }
   }
   const store = typeof $persistentStore === "undefined" ? null : $persistentStore;
@@ -37,7 +45,7 @@ function jdpure() {
   const SETTINGS_KEY = "JDPure_settings";
   let saved = null;
   try { const raw = readStore(SETTINGS_KEY); if (raw) saved = JSON.parse(raw); } catch (_) { saved = null; }
-  if (saved && typeof saved === "object") for (const k of Object.keys(args)) if (k in saved) args[k] = Number(saved[k]) ? 1 : 0;
+  if (saved && typeof saved === "object") for (const k of Object.keys(args)) if (k in saved && (k !== "keep_wallet" || !hasWalletSwitch)) args[k] = Number(saved[k]) ? 1 : 0;
 
   // 设置页由脚本应答，其他本地响应由插件的 Rewrite 提供。
   if (typeof $response === "undefined" || !$response) {
@@ -368,9 +376,11 @@ function jdpure() {
   }
 
   // 我的页
+  function isWalletFloor(floor) {
+    return [floor.mId, floor.refId].some(id => id === "simpleCardFloorTN" || id === "newWalletIdFloor");
+  }
   function personinfo(obj) {
-    const DROP = new Set(["bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge", "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move", "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention", "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN", "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor", "actionTNFloor", "simpleCardFloorTN"]);
-    if (args.keep_wallet) DROP.delete("simpleCardFloorTN");
+    const DROP = new Set(["bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge", "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move", "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention", "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN", "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor", "actionTNFloor"]);
     const POP = ["commonPopup", "commonPopup_dynamic", "floatLayer", "equityTips", "equityWindows", "equityFloatLayer", "page_tips", "page_windows", "vpage_windows", "freqCardInfoList", "lottieFatigue", "lottieFatigueInfo", "sidebarXview", "dialogXview", "tipsXview", "newPlusBlackCard", "plusBlackCard", "studentCard", "titleBarIconBubble", "titleBarIconBubbleHeadGp", "serviceStripInfo"];
     const TN = ["cardList", "cardListStatic", "giftInfo", "lottieList", "lottieFatigue", "redDotList", "bannerList", "tipsInfo", "newsInfo", "concisePlusInfo"];
     if (!args.keep_wallet) TN.push("walletList");
@@ -381,6 +391,11 @@ function jdpure() {
       for (const f of floors) {
         if (!f || typeof f !== "object") continue;
         if (DROP.has(String(f.mId || "")) || DROP.has(String(f.refId || ""))) { ch = true; continue; }
+        if (isWalletFloor(f)) {
+          if (args.keep_wallet) out.push(f);
+          else ch = true;
+          continue;
+        }
         const d = f.data;
         if (d && typeof d === "object") {
           if (del(d, POP)) ch = true;
@@ -556,9 +571,9 @@ function jdpure() {
     if (!Array.isArray(obj.floors)) return false;
     // v12：「每日赚钱 · 超级月卡 · 领券中心 · 亲密卡 · 签到领券」那一排 = newIconfloorTN
     const keepWallet = !!args.keep_wallet;
-    obj.floors = obj.floors.filter((f) => f && (keepWallet || f.mId !== "newWalletIdFloor") && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
+    obj.floors = obj.floors.filter((f) => f && (keepWallet || !isWalletFloor(f)) && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
     const TNW = keepWallet ? ["newsInfo", "cardList", "cardListStatic"] : ["newsInfo", "cardList", "cardListStatic", "walletList"];
-    for (const f of obj.floors) if (f.data && f.data.tnData) del(f.data.tnData, TNW);
+    for (const f of obj.floors) if (f.data && f.data.tnData && !(keepWallet && isWalletFloor(f))) del(f.data.tnData, TNW);
     return true;
   }
   function dianping(obj) {
@@ -593,6 +608,7 @@ function jdpure() {
       { k: "top_keep_new", n: "首页顶栏保留「新品」" },
       { k: "keep_wallet", n: "「我的」页保留钱包", d: "白条、金条、银行卡、钱包那一栏，京东和京东外卖都算" }
     ];
+    if (hasWalletSwitch) ITEMS.pop();
     const method = String(($request && $request.method) || "GET").toUpperCase();
     const reply = (status, type, body) => $done({
       response: { status, headers: { "Content-Type": type, "Cache-Control": "no-store" }, body },
@@ -620,7 +636,7 @@ function jdpure() {
       '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600;white-space:nowrap}.save{background:var(--acc);color:#fff}.reset{background:var(--card);color:var(--fg)}' +
       '.note{font-size:12px;color:var(--sub);margin:8px 4px}#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none}' +
       '</style></head><body><div class="note" id="src"></div><div class="card" id="app"></div>' +
-      '<div class="note">其余去广告功能一直开着。保存后重新打开京东。这里保存的设置优先于 Loon 插件开关，点「恢复默认」可重新使用 Loon 的设置。</div>' +
+      '<div class="note">其余去广告功能一直开着。保存后重新打开京东。钱包请在 Loon 插件设置中调整。其他选项优先使用这里保存的设置，点「恢复默认」可重新使用 Loon 的设置。</div>' +
       '<div class="bar"><button class="reset" id="reset">恢复默认</button><button class="save" id="save">保存</button></div><div id="toast"></div>' +
       '<script>var D=' + data + ';var V={};D.items.forEach(function(it){V[it.k]=D.cur[it.k]?1:0});' +
       'var src=document.getElementById("src");src.textContent=D.saved?"当前用的是这里保存过的设置":"当前用的是 Loon 插件设置";' +
