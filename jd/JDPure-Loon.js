@@ -21,25 +21,20 @@ function jdpure() {
   const url = ($request && $request.url) || "";
   const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
-  // 「我的」三栏由 Loon 开关控制；顶栏兼容京东设置页保存的值。
-  const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0, hide_jd_service: 0, hide_interactive_game: 1, mine_debug: 0 };
+  // 钱包由 Loon 开关控制。其他选项继续优先使用京东设置页的保存值。
+  const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0 };
   const pluginArgs = typeof $argument === "undefined" ? null : $argument;
   const rawArgs = typeof pluginArgs === "string"
     ? (() => { try { return JSON.parse(pluginArgs); } catch (_) { return null; } })()
     : pluginArgs;
-  const keys = Array.isArray(rawArgs)
-    ? (rawArgs.length >= 5 ? ["top_keep_tejia", "top_keep_new", "hide_wallet", "hide_jd_service", "hide_interactive_game", "mine_debug"] :
-      ["top_keep_tejia", "top_keep_new", "keep_wallet"])
-    : [...Object.keys(args), "hide_wallet"];
+  const keys = Object.keys(args);
   let hasWalletSwitch = false;
   if (rawArgs && typeof rawArgs === "object") {
     for (const [index, key] of keys.entries()) {
       const value = Array.isArray(rawArgs) ? rawArgs[index] : rawArgs[key];
       if (!/^(?:true|false|0|1)$/i.test(String(value))) continue;
-      const on = /^(?:true|1)$/i.test(String(value));
-      if (key === "hide_wallet") args.keep_wallet = Number(!on);
-      else args[key] = Number(on);
-      if (key === "keep_wallet" || key === "hide_wallet") hasWalletSwitch = true;
+      args[key] = /^(?:true|1)$/i.test(String(value)) ? 1 : 0;
+      if (key === "keep_wallet") hasWalletSwitch = true;
     }
   }
   const store = typeof $persistentStore === "undefined" ? null : $persistentStore;
@@ -50,23 +45,14 @@ function jdpure() {
   const SETTINGS_KEY = "JDPure_settings";
   let saved = null;
   try { const raw = readStore(SETTINGS_KEY); if (raw) saved = JSON.parse(raw); } catch (_) { saved = null; }
-  if (saved && typeof saved === "object") for (const k of ["top_keep_tejia", "top_keep_new", "keep_wallet"]) if (k in saved && (k !== "keep_wallet" || !hasWalletSwitch)) args[k] = Number(saved[k]) ? 1 : 0;
+  if (saved && typeof saved === "object") for (const k of Object.keys(args)) if (k in saved && (k !== "keep_wallet" || !hasWalletSwitch)) args[k] = Number(saved[k]) ? 1 : 0;
 
   // 设置页由脚本应答，其他本地响应由插件的 Rewrite 提供。
   if (typeof $response === "undefined" || !$response) {
-    if (args.mine_debug && /^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com)\/(?:client\.action|api)(?:[?]|$)/i.test(url)) {
-      reportMineRequest();
-      return $done({});
-    }
     if (/^https?:\/\/pro\.m\.jd\.com\/jdpure\//.test(url)) return settingsPage();
     return $done({});
   }
   const body = $response && typeof $response.body === "string" ? $response.body : "";
-  const debugEndpoint = args.mine_debug && /[?&]functionId=(personinfoBusiness|wmHome)(?:[&#]|$)/.exec(url);
-  if (debugEndpoint) {
-    console.log("[京东我的诊断] " + debugEndpoint[1] + " 已命中，钱包=" + Number(!args.keep_wallet) +
-      " 服务=" + args.hide_jd_service + " 游戏=" + args.hide_interactive_game + " 正文长度=" + body.length);
-  }
   if (body.length < 10) return $done({});
 
   // 3. H5 活动页（秒送「购物」页 / 新品页）
@@ -92,17 +78,10 @@ function jdpure() {
   const need = NEED[fid] || (/^hours_feeds_\d+$/.test(fid) ? /Operation_Tags|HotProductFloor|CMS_Banner|Retail_Hot_Products|"floorStyle":"?92\b/ : null);
   if (need && !need.test(body)) return $done({});
   const c = body.charAt(0) === "{" ? "{" : body.trimStart().charAt(0);
-  if (c !== "{") {
-    if (debugEndpoint) console.log("[京东我的诊断] 正文不是 JSON 对象");
-    return $done({});
-  }
+  if (c !== "{") return $done({});
   let obj;
-  try { obj = JSON.parse(body); } catch (_) {
-    if (debugEndpoint) console.log("[京东我的诊断] JSON 解析失败");
-    return $done({});
-  }
+  try { obj = JSON.parse(body); } catch (_) { return $done({}); }
   if (!obj || typeof obj !== "object") return $done({});
-  if (debugEndpoint) inspectMineStructure(obj);
   let changed = false;
   try { changed = handler(obj) === true; } catch (_) { changed = false; }
   return $done(changed ? { body: JSON.stringify(obj) } : {});
@@ -410,152 +389,14 @@ function jdpure() {
   }
 
   // 我的页
-  // 京东 16.2 的三合一楼层与旧版单独钱包楼层分别处理。
-  function floorMatches(floor, idPattern, templatePattern) {
-    if ([floor.mId, floor.refId].some(id => idPattern.test(String(id || "")))) return true;
-    return [floor.tnConfig, floor.data?.tnConfig].some(config => config &&
-      [config.templateId, config.url].some(value => templatePattern.test(String(value || ""))));
-  }
-
-  function isCombinedMineFloor(floor) {
-    return floorMatches(floor, /^(?:jdmine_)?threeInOneFloor(?:_v26)?$/i, /threeInOneFloor/i);
-  }
-
+  // 新版三合一楼层以及旧版钱包标识，参考 Hey-sayiwanna 的 JDPure.v18.js。
   function isWalletFloor(floor) {
-    return floorMatches(floor, /^(?:simpleCardFloorTN|simpleCardFloor_v26|newWalletIdFloor|walletFloor(?:_v26)?)$/i, /(?:simpleCardFloor|walletFloor)/i);
+    const walletIds = /^(?:simpleCardFloorTN|simpleCardFloor_v26|threeInOneFloor(?:_v26)?|jdmine_threeInOneFloor_v26|newWalletIdFloor|walletFloor(?:_v26)?)$/i;
+    if ([floor.mId, floor.refId].some(id => walletIds.test(String(id || "")))) return true;
+    const walletTemplate = /(?:threeInOneFloor|simpleCardFloor|walletFloor)/i;
+    return [floor.tnConfig, floor.data?.tnConfig].some(config => config &&
+      [config.templateId, config.url].some(value => walletTemplate.test(String(value || ""))));
   }
-
-  // 真机诊断只记录 functionId。提交的请求与响应始终原样通过。
-  function reportMineRequest() {
-    const headers = $request.headers || {};
-    const page = Object.keys(headers).find(key => key.toLowerCase() === "x-referer-page");
-    if (!page || headers[page] !== "MyJdHomeViewController") return;
-    const match = /[?&]functionId=([A-Za-z][A-Za-z0-9_]{0,63})(?:[&#]|$)/.exec(url);
-    if (!match) return;
-    const endpoint = match[1];
-    console.log("[京东我的诊断] 发现接口 " + endpoint);
-    const key = "JDPure_mine_probe_v1";
-    const now = Date.now();
-    let previous;
-    try { previous = JSON.parse(readStore(key) || "null"); } catch (_) {}
-    const fresh = previous && now - previous.timestamp < 180000 && Array.isArray(previous.endpoints);
-    const endpoints = fresh ? previous.endpoints.filter(id => typeof id === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(id)) : [];
-    if (endpoints.includes(endpoint) || endpoints.length >= 6) return;
-    endpoints.push(endpoint);
-    if (writeStore(JSON.stringify({timestamp: fresh ? previous.timestamp : now, endpoints}), key) && typeof $notification !== "undefined") {
-      $notification.post("京东我的诊断", "已识别页面接口", endpoints.join(", "));
-    }
-  }
-
-  // 只记录白名单字段、数组数量及三个固定栏目标签，不输出响应数据。
-  function inspectMineStructure(obj) {
-    const tags = new Set(["钱包", "我的钱包", "京东服务", "互动游戏"]);
-    const schemaKey = /^(?:(?:jd|main|sub|left|center|middle|right|top|bottom|threeInOne)?(?:data|tnData|bizData|floor|module|title|subTitle|desc|text|value|head|header|label|name|layout|body|card|banner|node|column|col|row|list|item|entry|content|cell|section|wrapper|slot|group|service|wallet|interactiveGame|game|link|image|icon|resource|config|fields|template)(?:s|Data|List|Info|Config|Map|Container)?)$/i;
-    const skip = /(?:token|cookie|authoriz|session|password|mobile|phone|address|account|user|buyer|orderId|pin|secret)/i;
-    const labelPaths = [];
-    const arrays = [];
-    let visited = 0;
-    function walk(value, prefix, depth) {
-      if (depth > 12 || visited++ > 4500) return;
-      if (typeof value === "string") {
-        const label = value.replace(/<[^>]*>/g, "").trim();
-        if (tags.has(label) && labelPaths.length < 28) labelPaths.push(label + "@" + prefix);
-        return;
-      }
-      if (!value || typeof value !== "object") return;
-      if (Array.isArray(value)) {
-        if (arrays.length < 20) arrays.push(prefix + "(" + value.length + ")");
-        for (let i = 0; i < Math.min(value.length, 12); i++) walk(value[i], prefix + "[" + i + "]", depth + 1);
-        return;
-      }
-      let masked = 0;
-      for (const [key, child] of Object.entries(value)) {
-        if (skip.test(key)) continue;
-        const field = schemaKey.test(key) ? key : "_" + ++masked;
-        walk(child, prefix + "." + field, depth + 1);
-      }
-    }
-    const lists = [obj.floors, obj.others?.floors, obj.data?.floors, obj.data?.others?.floors];
-    const combined = lists.flatMap(list => Array.isArray(list) ? list.filter(floor => floor && isCombinedMineFloor(floor)) : []);
-    console.log("[京东我的诊断] 楼层数=" + lists.map(list => Array.isArray(list) ? list.length : 0).join("/") +
-      "，三合一=" + combined.length);
-    combined.slice(0, 2).forEach((floor, index) => walk(floor.data, "floor" + index + ".data", 0));
-    for (const entry of labelPaths) console.log("[京东我的诊断] " + entry);
-    if (arrays.length) console.log("[京东我的诊断] 数组 " + arrays.join(" | "));
-  }
-
-  function cleanCombinedMineFloor(floor) {
-    const hide = { wallet: !args.keep_wallet, service: !!args.hide_jd_service, game: !!args.hide_interactive_game };
-    if (!Object.values(hide).some(Boolean)) return false;
-    const columnNames = new Map([
-      ["钱包", "wallet"], ["我的钱包", "wallet"], ["wallet", "wallet"], ["jdwallet", "wallet"], ["walletlist", "wallet"],
-      ["京东服务", "service"], ["jdservice", "service"], ["jdservicelist", "service"], ["service", "service"], ["servicelist", "service"],
-      ["互动游戏", "game"], ["interactivegame", "game"], ["interactivegamelist", "game"], ["game", "game"], ["gamelist", "game"],
-    ]);
-    const name = value => typeof value === "string" ? columnNames.get(value.trim().toLowerCase().replace(/[_-]/g, "")) : undefined;
-    function identify(node) {
-      if (!node || typeof node !== "object" || Array.isArray(node)) return undefined;
-      const kinds = new Set();
-      for (const info of [node, node.header, node.data]) {
-        if (!info || typeof info !== "object") continue;
-        for (const value of [info.title, info.name, info.text, info.label, info.columnType, info.type, info.id, info.mId, info.refId]) {
-          const kind = name(value) || name(value?.text) || name(value?.value) || name(value?.title);
-          if (kind) kinds.add(kind);
-        }
-      }
-      return kinds.size === 1 ? kinds.values().next().value : undefined;
-    }
-    const labelKey = /^(?:title|head|header|name|label|text|subtitle|subTitle|desc|description|value)(?:s|List|Info)?$/i;
-    const alignedKey = /^(?:columns?|columnData|columnContents?|nodes?|cards?|cardList|items?|sections?|content|contents|body|data|banners?|images?|links?|subtitles?|descs?|descriptions?|bannerList|itemList|contentList)$/i;
-    const headingKey = /^(?:titles|headers|headList|headerList|titleList|labels|labelList)$/i;
-    function hasColumnBody(node) {
-      return [node, node?.data].some(value => value && typeof value === "object" &&
-        Object.entries(value).some(([key, part]) => !labelKey.test(key) &&
-          (name(key) || alignedKey.test(key)) && part !== null && typeof part === "object"));
-    }
-    let changed = false;
-    function visit(node, depth) {
-      if (!node || typeof node !== "object" || depth > 12) return;
-      if (Array.isArray(node)) {
-        for (let index = node.length - 1; index >= 0; index--) {
-          const child = node[index];
-          const kind = hasColumnBody(child) ? identify(child) : undefined;
-          if (kind && hide[kind]) { node.splice(index, 1); changed = true; }
-          else if (!kind) visit(child, depth + 1);
-        }
-        return;
-      }
-      const rows = Object.entries(node);
-      const heading = rows.find(([key, value]) => headingKey.test(key) && Array.isArray(value) && value.length === 3 &&
-        new Set(value.map(label => name(label) || identify(label))).size === 3 &&
-        value.every(label => name(label) || identify(label)));
-      let aligned = [];
-      if (heading) {
-        const content = rows.filter(([key, value]) => alignedKey.test(key) && Array.isArray(value) && value.length === 3);
-        if (content.some(([key]) => !labelKey.test(key))) {
-          const visible = heading[1].map(label => !hide[name(label) || identify(label)]);
-          aligned = [heading[0], ...content.map(([key]) => key)];
-          if (visible.includes(false)) {
-            for (const key of aligned) node[key] = node[key].filter((_, index) => visible[index]);
-            changed = true;
-          }
-        }
-      }
-      for (const [key, value] of rows) {
-        if (!value || typeof value !== "object" || labelKey.test(key) || aligned.includes(key)) continue;
-        const kind = name(key) || (hasColumnBody(value) ? identify(value) : undefined);
-        if (kind && hide[kind]) {
-          if (Array.isArray(value) && !value.length) continue;
-          if (Array.isArray(value)) node[key] = [];
-          else delete node[key];
-          changed = true;
-        } else if (!kind) visit(value, depth + 1);
-      }
-    }
-    visit(floor.data, 0);
-    return changed;
-  }
-
   function personinfo(obj) {
     const DROP = new Set(["bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge", "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move", "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention", "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN", "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor", "actionTNFloor"]);
     const POP = ["commonPopup", "commonPopup_dynamic", "floatLayer", "equityTips", "equityWindows", "equityFloatLayer", "page_tips", "page_windows", "vpage_windows", "freqCardInfoList", "lottieFatigue", "lottieFatigueInfo", "sidebarXview", "dialogXview", "tipsXview", "newPlusBlackCard", "plusBlackCard", "studentCard", "titleBarIconBubble", "titleBarIconBubbleHeadGp", "serviceStripInfo"];
@@ -568,11 +409,6 @@ function jdpure() {
       for (const f of floors) {
         if (!f || typeof f !== "object") continue;
         if (DROP.has(String(f.mId || "")) || DROP.has(String(f.refId || ""))) { ch = true; continue; }
-        if (isCombinedMineFloor(f)) {
-          if (cleanCombinedMineFloor(f)) ch = true;
-          out.push(f);
-          continue;
-        }
         if (isWalletFloor(f)) {
           if (args.keep_wallet) out.push(f);
           else ch = true;
@@ -756,10 +592,7 @@ function jdpure() {
     const keepWallet = !!args.keep_wallet;
     obj.floors = obj.floors.filter((f) => f && (keepWallet || !isWalletFloor(f)) && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
     const TNW = keepWallet ? ["newsInfo", "cardList", "cardListStatic"] : ["newsInfo", "cardList", "cardListStatic", "walletList"];
-    for (const f of obj.floors) {
-      if (isCombinedMineFloor(f)) cleanCombinedMineFloor(f);
-      else if (f.data?.tnData && !(keepWallet && isWalletFloor(f))) del(f.data.tnData, TNW);
-    }
+    for (const f of obj.floors) if (f.data && f.data.tnData && !(keepWallet && isWalletFloor(f))) del(f.data.tnData, TNW);
     return true;
   }
   function dianping(obj) {
@@ -822,7 +655,7 @@ function jdpure() {
       '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600;white-space:nowrap}.save{background:var(--acc);color:#fff}.reset{background:var(--card);color:var(--fg)}' +
       '.note{font-size:12px;color:var(--sub);margin:8px 4px}#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none}' +
       '</style></head><body><div class="note" id="src"></div><div class="card" id="app"></div>' +
-      '<div class="note">其余去广告功能一直开着。保存后重新打开京东。钱包、京东服务和互动游戏请在 Loon 插件设置中调整。其他选项优先使用这里保存的设置，点「恢复默认」可重新使用 Loon 的设置。</div>' +
+      '<div class="note">其余去广告功能一直开着。保存后重新打开京东。钱包请在 Loon 插件设置中调整。其他选项优先使用这里保存的设置，点「恢复默认」可重新使用 Loon 的设置。</div>' +
       '<div class="bar"><button class="reset" id="reset">恢复默认</button><button class="save" id="save">保存</button></div><div id="toast"></div>' +
       '<script>var D=' + data + ';var V={};D.items.forEach(function(it){V[it.k]=D.cur[it.k]?1:0});' +
       'var src=document.getElementById("src");src.textContent=D.saved?"当前用的是这里保存过的设置":"当前用的是 Loon 插件设置";' +
