@@ -701,6 +701,18 @@
     return false;
   }
 
+  // 开屏视频广告的字段参考奶思模块所用脚本 https://github.com/fmz200/wool_scripts/blob/main/Scripts/myBlockAds.js
+  if (/^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.cloudvideo\.video\.query(?:[\/?]|$)/.test(url)) {
+    if (processSingleJson(root => {
+      if (Array.isArray(root?.ret) && !root.ret.some(code => typeof code === "string" && code.startsWith("SUCCESS"))) return false;
+      const data = root?.data;
+      const adLists = ["resources", "caches"].filter(key => Array.isArray(data?.[key]) && data[key].length > 0);
+      for (const key of adLists) data[key] = [];
+      return adLists.length > 0;
+    })) return;
+    return $done({});
+  }
+
   if (lowerUrl.includes("mtop.taobao.wireless.home.awesome.recommend")) {
     try {
       const root = JSON.parse(rawBody);
