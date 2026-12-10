@@ -118,7 +118,7 @@
         obj.data = obj.data.filter(
           (i) =>
             !(
-              i?.origin_data?.type?.includes("ad") ||
+              isFeedPromotion(i) || i?.origin_data?.type?.includes("ad") ||
               i?.origin_data?.resource_type?.includes("ad") ||
               i?.origin_data?.next_guide?.title?.includes("推荐")
             )
@@ -126,7 +126,7 @@
       }
     } else if (url.includes("/next-data")) {
       if (obj?.data?.data?.length > 0) {
-        obj.data.data = obj.data.data.filter((i) => !(i?.type?.includes("ad") || i?.data?.answer_type?.includes("PAID")));
+        obj.data.data = obj.data.data.filter(i => !isFeedPromotion(i) && !(i?.type?.includes("ad") || i?.data?.answer_type?.includes("PAID")));
       }
     } else if (isReaderStream) {
       if (Array.isArray(obj.data)) {
@@ -138,7 +138,7 @@
           if (isAnswerStream && (type === "article" || type === "pin")) return false;
           const itemQuestionID = json.number(content?.question?.id ?? content?.question_id);
           if (questionID && type === "answer" && /^\d+$/.test(String(itemQuestionID)) && String(itemQuestionID) !== questionID) return false;
-          return !isFeedPromotion(item) && !hasPromotion(item?.adjson);
+          return !isFeedPromotion(item);
         });
         for (const item of obj.data) {
           if (["answer", "article", "pin"].includes(item?.type)) {
@@ -165,13 +165,13 @@
       // 热榜信息流
       if (obj?.data?.data?.length > 0) {
         // 合作推广
-        obj.data.data = obj.data.data.filter((i) => !i.target?.metrics_area?.text?.includes("合作推广"));
+        obj.data.data = obj.data.data.filter(i => !isFeedPromotion(i) && !i?.target?.metrics_area?.text?.includes("合作推广"));
       }
     } else if (url.includes("/topstory/hot-lists/total")) {
       // 热榜排行榜
       if (obj?.data?.length > 0) {
         // 品牌甄选
-        obj.data = obj.data.filter((i) => !i.hasOwnProperty("ad"));
+        obj.data = obj.data.filter(i => !isFeedPromotion(i) && !Object.prototype.hasOwnProperty.call(i || {}, "ad"));
       }
     } else if (url.includes("/topstory/recommend")) {
       cleanRecommendation(obj, json.number);
@@ -256,7 +256,7 @@
         if (key === "data" && item) {
           if (item.type === "common_card") {
             const card = item.common_card;
-            if (item.extra?.type === "drama" || item.promotion_extra) continue;
+            if (item.extra?.type === "drama") continue;
             const video = card?.feed_content?.video;
             const videoID = item.extra?.type === "zvideo" ? getUrlParamValue(video?.customized_page_url, "videoID") : undefined;
             if (video && videoID) video.id = videoID;
@@ -285,33 +285,31 @@
       /^(?:(?:知乎)?[盐严]选(?:会员|推荐|专栏|故事|内容|好文|精选|推广)?|会员推荐)(?:$|[\s·｜|])/);
     const legacySelectionIcon = Array.isArray(card?.footline?.elements) && card.footline.elements.some(element =>
       element?.icon?.image_url === "https://pic2.zhimg.com/80/v2-c46fc8ec4c4e9ffc8f846ae0d8158a80_1440w.png");
-    const commercial = asObject(rec.RetrievalInfo).commercial_promotion_rpc_extra;
+    const target = item?.target || item?.object || item?.answer || item?.origin_data || item?.data;
     const adType = /^(?:ad|feed_advert|short_advert|externalad|AdCard|ZhiPlusCard|BusinessCard|MarketCard|market_card|RecommendedProductsCard)$/i;
     if (markedAd || [item?.type, item?.object?.type].some(type => adType.test(type || "")) ||
-        hasPromotion(extra?.promotion) || hasPromotion(biz.promotion) || hasPromotion(commercial) ||
+        hasPromotionFields(item) || hasPromotionFields(target) ||
         [legacyBiz.deliver_type, biz.deliver_type, rec.deliver_type].includes("ZPlus") ||
         rec.source_type === "TS_SOURCE_EXTRA_PROMOTION" ||
         (Array.isArray(content?.tags) && content.tags.some(tag => tag?.code === "commercial_content_plugin_ad_tag"))) return true;
 
     // 哲也和 RedCognitio 的明确付费标记，保留已购和免费内容。
-    const target = item?.target || item?.object || item?.answer || content?.content_info || item || {};
-    const paid = asObject(target.paid_info || item?.paid_info);
-    if (hasContentAccess(item, target, paid)) return false;
+    const candidate = target || content?.content_info || item || {};
+    const paid = asObject(candidate.paid_info || item?.paid_info);
+    if (hasContentAccess(item, candidate, paid)) return false;
     return markedSelection || legacySelectionIcon || extra?.type === "SvipActivity" ||
       [legacyBiz.deliver_type, biz.deliver_type, rec.deliver_type].some(type => /^paid$/i.test(type || "")) ||
       [legacyBiz.contentType, legacyBiz.content_type, content?.content_info?.content_type].some(type => /^KM_PAID_CONTENT$/i.test(type || "")) ||
-      /^paid(?:_|$)/i.test(target.answer_type || "") ||
-      target.label_info?.type === "purchase_required" ||
-      (item?.type === "knowledge_ad" && (target.card_type === "knowledge_vip" ||
-        /^(?:album_paid_column|paid_column_chapter)$/.test(target.commodity_type || ""))) ||
-      [item?.url, target.url, item?.action?.parameter].some(isPaidShareLink);
+      /^paid(?:_|$)/i.test(candidate.answer_type || "") ||
+      candidate.label_info?.type === "purchase_required" ||
+      (item?.type === "knowledge_ad" && (candidate.card_type === "knowledge_vip" ||
+        /^(?:album_paid_column|paid_column_chapter)$/.test(candidate.commodity_type || ""))) ||
+      [item?.url, candidate.url, item?.action?.parameter].some(link => isPaidShareLink(link));
   }
 
   function hasHomePromotion(item) {
     if (!item || typeof item !== "object") return false;
     const target = item.target || item.object || item.answer || item;
-    if (hasPromotion(item.ad_info) || hasPromotion(target.ad_info)) return true;
-
     const promoStyle = /^(?:plutus_card_|brand_card_)/i;
     const promoComponent = /^(?:adcard|zhipluscard|businesscard|market_card|marketcard|recommendedproductscard)$/i;
     const paid = asObject(target.paid_info || item.paid_info);
@@ -393,8 +391,19 @@
     }
     if (typeof value === "string") return value.trim().length > 0;
     if (value === true) return true;
-    const marker = asObject(value);
-    return marker.is_card !== false && Object.keys(marker).length > 0;
+    // 显式空容器也视为推广。缺省值及明确的否定标志继续放行。
+    return value !== null && typeof value === "object" && value.is_card !== false;
+  }
+
+  function hasPromotionFields(item) {
+    if (!item || typeof item !== "object") return false;
+    const biz = asObject(item.unify_content?.biz_ext);
+    const rec = asObject(item.unify_content?.rec);
+    const adInfo = asObject(item.ad_info);
+    // 阅读列表的 ad_info.data 空字符串是固定外壳，以实际数据字段为准。
+    const ad = Object.keys(adInfo).length === 1 && Object.prototype.hasOwnProperty.call(adInfo, "data") ? adInfo.data : item.ad_info;
+    return [item.promotion, item.promotion_extra, item.adjson, ad, item.extra?.promotion,
+      biz.promotion, asObject(rec.RetrievalInfo).commercial_promotion_rpc_extra].some(hasPromotion);
   }
 
   function getUrlParamValue(url, queryName) {
