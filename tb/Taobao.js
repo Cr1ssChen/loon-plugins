@@ -1,6 +1,6 @@
-// 原作者 杏九（xingjiu29），Loon 整理 LeBrun404。
-// 原脚本 https://github.com/xingjiu29/Taobao/blob/4f34d45098fe9414fe19d3df0cacb62b9edd5f09/Taobao.js
+// 基于杏九 Taobao 全量版及其 Global、Badge 脚本，LeBrun404 合并。
 (function () {
+
   const isRequestPhase = typeof $response === "undefined" || !$response;
   const url = ($request && $request.url) ? $request.url : "";
   const lowerUrl = url.toLowerCase();
@@ -75,7 +75,9 @@
     "tab_hide_muying",
     "tab_hide_qiche",
     "tab_hide_yuanchandi",
+    "tab_hide_shepin",
     "tab_hide_chaowan",
+    "mine_hide_coupon_card",
   ];
 
   function parseArgs() {
@@ -119,7 +121,116 @@
   }
 
   const CFG = parseArgs();
-  const rawBody = $response.body;
+  const isHome = lowerUrl.includes("mtop.taobao.wireless.home.");
+  const isMine = /mtop\.taobao\.(?:reborn\.mclaren|mclaren\.menue|volvo\.mytaobao)/.test(lowerUrl);
+  const isBadge = lowerUrl.includes("mtop.guge.guangguang.redpoint/");
+  const originalBody = $response.body;
+  if (typeof originalBody !== "string") return $done({});
+  let rawBody = originalBody;
+  let base64Layers = 0;
+  // 杏九的 Global 与 Badge 使用相同编码。在相应接口统一解码，并按原层数写回。
+  if (isHome || isMine || isBadge) {
+    let text = rawBody.trim();
+    for (let layers = 1; layers <= 3 && /^[A-Za-z0-9+/]+={0,2}$/.test(text); layers++) {
+      text = toStr(b64dec(text)).trim();
+      if (text.startsWith("{")) {
+        rawBody = text;
+        base64Layers = layers;
+        break;
+      }
+    }
+  }
+
+  function finishBody(body) {
+    for (let i = 0; i < base64Layers; i++) {
+      const bytes = unescape(encodeURIComponent(body));
+      body = b64enc(Array.from(bytes, ch => ch.charCodeAt(0)));
+    }
+    $done({ body });
+  }
+
+  function b64dec(s) {
+    var c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var out = [], buf = 0, bits = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === "=") break;
+      var v = c.indexOf(ch);
+      if (v < 0) continue;
+      buf = (buf << 6) | v;
+      bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 0xff); }
+    }
+    return out;
+  }
+
+  function b64enc(bytes) {
+    var c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var out = "";
+    for (var i = 0; i < bytes.length; i += 3) {
+      var b0 = bytes[i];
+      var b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      var b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      out += c.charAt(b0 >> 2);
+      out += c.charAt(((b0 & 3) << 4) | (b1 >> 4));
+      out += i + 1 < bytes.length ? c.charAt(((b1 & 15) << 2) | (b2 >> 6)) : "=";
+      out += i + 2 < bytes.length ? c.charAt(b2 & 63) : "=";
+    }
+    return out;
+  }
+
+  function toStr(a) {
+    var s = "";
+    for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+    try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+  }
+
+  var BLOCK_TITLES = [
+    "神店榜", "TopPicks", "Top Picks", "淘金币", "飞猪旅行", "物流中心",
+    "看短剧", "AI陪你逛", "Bonus", "短剧", "淘宝秒杀", "淘宝直播",
+    "大牌补贴", "淘工厂", "芭芭农场"
+  ];
+
+  var BLOCK_IMG_IDS = ["O1CN01XiFCojoDqHJ2ulb4"];
+
+  function titleOf(el) {
+    try {
+      if (el.smartContent && typeof el.smartContent === "object" && typeof el.smartContent.title === "string") return el.smartContent.title;
+      if (typeof el.title === "string") return el.title;
+      if (el["0"] && typeof el["0"] === "object" && typeof el["0"].title === "string") return el["0"].title;
+    } catch (e) {}
+    return "";
+  }
+
+  function shouldDrop(el) {
+    var t = titleOf(el);
+    if (t && BLOCK_TITLES.indexOf(t) >= 0) return true;
+    try {
+      var s = JSON.stringify(el);
+      if (s.length > 80000) return false;
+      for (var i = 0; i < BLOCK_IMG_IDS.length; i++) {
+        if (s.indexOf(BLOCK_IMG_IDS[i]) >= 0) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function trimGlobalSections(root) {
+    var removed = 0;
+    (function walk(o, depth) {
+      if (!o || typeof o !== "object" || depth > 12) return;
+      if (Array.isArray(o)) {
+        for (var i = o.length - 1; i >= 0; i--) {
+          var el = o[i];
+          if (el && typeof el === "object" && shouldDrop(el)) { o.splice(i, 1); removed++; continue; }
+          walk(el, depth + 1);
+        }
+        return;
+      }
+      for (var k in o) walk(o[k], depth + 1);
+    })(root, 0);
+    return removed > 0;
+  }
 
   function utf8ByteLength(str) {
     try {
@@ -201,7 +312,9 @@
     if (CFG.tab_hide_muying && (tid === "pindao_0007" || txt === "母婴")) return true;
     if (CFG.tab_hide_qiche && (tid === "pindao_car" || txt === "汽车")) return true;
     if (CFG.tab_hide_yuanchandi && (tid === "pindao_yuanchandi" || txt === "原产地")) return true;
-    if (CFG.tab_hide_chaowan && [txt, tab.title, tab.name].some(label => typeof label === "string" && label.trim() === "潮玩")) return true;
+    if (CFG.tab_hide_shepin && (tid === "pindao_luxury" || txt === "奢品")) return true;
+    if (CFG.tab_hide_chaowan && (tid === "pindao_chaowan" ||
+        [txt, tab.title, tab.name].some(label => typeof label === "string" && label.trim() === "潮玩"))) return true;
     return false;
   }
 
@@ -421,7 +534,197 @@
     return changed;
   }
 
-  function handleSSEBody(bodyText, handler) {
+  function isBlockedMineModuleName(name) {
+    if (!name) return false;
+    const ln = String(name).toLowerCase();
+    return (
+      ln.includes("gameepoch") ||
+      ln === "gamemodule" ||
+      (CFG.mine_hide_coupon_card && ln.includes("couponcard")) ||
+      ln.includes("basementtip") ||
+      ln.includes("recommend") ||
+      ln.includes("guessyoulike") ||
+      ln.includes("community")
+    );
+  }
+
+  function stripGuideBarsRecursive(obj, depth) {
+    if (!obj || depth > 6 || typeof obj !== "object") return false;
+    let changed = false;
+    if (Array.isArray(obj)) {
+      for (let i = 0; i < obj.length; i++) {
+        if (stripGuideBarsRecursive(obj[i], depth + 1)) changed = true;
+      }
+      return changed;
+    }
+    for (const k of Object.keys(obj)) {
+      const lk = k.toLowerCase();
+      if (lk === "guidebars" || lk === "topguide" || lk === "bottomguide" || lk === "guidebar" || lk === "noticebar") {
+        if (Array.isArray(obj[k]) && obj[k].length > 0) {
+          obj[k] = [];
+          changed = true;
+        } else if (obj[k] && !Array.isArray(obj[k])) {
+          delete obj[k];
+          changed = true;
+        }
+      } else if (typeof obj[k] === "object") {
+        if (stripGuideBarsRecursive(obj[k], depth + 1)) changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function purifyMineJson(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    let changed = false;
+    const d = root.data;
+
+    if (d.pagebackContext && Array.isArray(d.pagebackContext.components)) {
+      const before = d.pagebackContext.components.length;
+      d.pagebackContext.components = d.pagebackContext.components.filter((c) => !isBlockedMineModuleName(c));
+      if (d.pagebackContext.components.length !== before) changed = true;
+    }
+
+    if (Array.isArray(d.hierarchy)) {
+      const nextHierarchy = [];
+      for (let i = 0; i < d.hierarchy.length; i++) {
+        const group = d.hierarchy[i];
+        if (Array.isArray(group)) {
+          const filtered = group.filter((m) => {
+            const mn = typeof m === "string" ? m : ((m && (m.moduleName || m.name)) || "");
+            return !isBlockedMineModuleName(mn);
+          });
+          if (filtered.length !== group.length) changed = true;
+          if (filtered.length > 0) nextHierarchy.push(filtered);
+        } else {
+          const mn = typeof group === "string" ? group : ((group && (group.moduleName || group.name)) || "");
+          if (isBlockedMineModuleName(mn)) {
+            changed = true;
+          } else {
+            nextHierarchy.push(group);
+          }
+        }
+      }
+      if (nextHierarchy.length !== d.hierarchy.length) changed = true;
+      d.hierarchy = nextHierarchy;
+    }
+
+    if (d.hierarchyData && typeof d.hierarchyData === "object") {
+      const hd = d.hierarchyData;
+
+      if (hd.basementTip && hd.basementTip.fields && hd.basementTip.fields.nativeBasementData) {
+        const nbd = hd.basementTip.fields.nativeBasementData;
+        if (Array.isArray(nbd.dataList) && nbd.dataList.length > 0) {
+          nbd.dataList = [];
+          changed = true;
+        }
+      }
+
+      for (const k of Object.keys(hd)) {
+        const lk = k.toLowerCase();
+        const mod = hd[k];
+
+        if (!CFG.mine_hide_coupon_card && lk.includes("couponcard")) continue;
+
+        if (isBlockedMineModuleName(k)) {
+          delete hd[k];
+          changed = true;
+          continue;
+        }
+
+        if ((lk === "headermodule" || lk.includes("benefitmodule")) && mod && mod.fields && typeof mod.fields === "object") {
+          if (stripGuideBarsRecursive(mod.fields, 0)) changed = true;
+          continue;
+        }
+
+        const txt = collectText(mod, 900);
+        if (txt.includes("我的订单") || txt.includes("待付款") || txt.includes("待收货")) continue;
+        if (txt.includes("快递") && txt.includes("收藏") && txt.includes("足迹")) continue;
+        if (txt.includes("游戏中心") || txt.includes("试用领取") || txt.includes("天天领现金") ||
+            txt.includes("芭芭农场") || txt.includes("成就中心") ||
+            (CFG.mine_hide_coupon_card && (txt.includes("领券中心") || txt.includes("店铺优惠券") || txt.includes("百亿补贴红包") || txt.includes("去领取"))) ||
+            txt.includes("猜你喜欢") || txt.includes("社区广场")) {
+          delete hd[k];
+          changed = true;
+        }
+      }
+    }
+
+    if (d.global && typeof d.global === "object") {
+      if (d.global.secScreen) { delete d.global.secScreen; changed = true; }
+      if (d.global.secondFloor) { delete d.global.secondFloor; changed = true; }
+      if (d.global.basement) { delete d.global.basement; changed = true; }
+      if (d.global.basementConfig) { delete d.global.basementConfig; changed = true; }
+      if (d.global.recommend) { delete d.global.recommend; changed = true; }
+    }
+
+    if (d.data && typeof d.data === "object") {
+      const removed = new Set();
+      for (const k in d.data) {
+        const lk = k.toLowerCase();
+        if (lk.includes("order") || lk.includes("header") || lk.includes("user") || lk.includes("tool")) continue;
+        if (!CFG.mine_hide_coupon_card && lk.includes("couponcard")) continue;
+        const txt = collectText(d.data[k], 700);
+        if (isBlockedMineModuleName(k) || txt.includes("游戏中心") || txt.includes("试用领取") ||
+            txt.includes("芭芭农场") ||
+            (CFG.mine_hide_coupon_card && (txt.includes("领券中心") || txt.includes("店铺优惠券") || txt.includes("百亿补贴红包"))) ||
+            txt.includes("消费券待使用") ||
+            txt.includes("猜你喜欢") || txt.includes("社区广场")) {
+          delete d.data[k];
+          removed.add(k);
+          changed = true;
+        }
+      }
+      if (removed.size > 0 && d.hierarchy && d.hierarchy.structure) {
+        d.hierarchy.structure = stripStructureKeys(d.hierarchy.structure, removed);
+      }
+    }
+
+    return changed;
+  }
+
+  function purifyCartJson(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    let changed = false;
+    const d = root.data;
+    if (d.global && d.global.controlParas && typeof d.global.controlParas === "object") {
+      const cp = d.global.controlParas;
+      if (cp.recomm && cp.recomm.num !== 0) {
+        cp.recomm.num = 0;
+        changed = true;
+      }
+      if (cp.itemRecommendUrl) {
+        cp.itemRecommendUrl = "";
+        changed = true;
+      }
+    }
+    const compMap = (d.data && typeof d.data === "object") ? d.data : null;
+    if (compMap) {
+      const removed = new Set();
+      for (const k in compMap) {
+        const lk = k.toLowerCase();
+        if (lk.startsWith("item_") || lk.startsWith("shop_") || lk.startsWith("submit") ||
+            lk.startsWith("header") || lk.startsWith("tab") || lk.startsWith("footer") ||
+            lk.startsWith("bundle") || lk.startsWith("group")) continue;
+        const txt = collectText(compMap[k], 700);
+        if (lk.includes("banner") || lk.includes("coupon") || lk.includes("notice") || lk.includes("tip") ||
+            lk.includes("recommend") || lk.includes("guess") ||
+            txt.includes("券待领取") || txt.includes("家电数码券") ||
+            (txt.includes("领") && txt.includes("元") && txt.includes("券"))) {
+          if (txt.includes("结算") || txt.includes("全选") || txt.includes("合计") || txt.includes("购物车竟然是空的")) continue;
+          delete compMap[k];
+          removed.add(k);
+          changed = true;
+        }
+      }
+      if (removed.size > 0 && d.hierarchy && d.hierarchy.structure) {
+        d.hierarchy.structure = stripStructureKeys(d.hierarchy.structure, removed);
+      }
+    }
+    return changed;
+  }
+
+  function handleSSEBody(bodyText, handler, quickFilter) {
     const lineSep = bodyText.includes("\r\n") ? "\r\n" : "\n";
     const blockSep = lineSep + lineSep;
     const blocks = bodyText.split(blockSep);
@@ -440,6 +743,7 @@
         if (lines[j].startsWith("data:")) {
           const jsonStr = lines[j].slice(5).trim();
           if (jsonStr.startsWith("{")) {
+            if (quickFilter && !quickFilter(jsonStr)) continue;
             try {
               const obj = JSON.parse(jsonStr);
               if (handler(obj)) {
@@ -481,7 +785,7 @@
     try {
       const root = JSON.parse(rawBody);
       if (handler(root)) {
-        $done({ body: JSON.stringify(root) });
+        finishBody(JSON.stringify(root));
         return true;
       }
     } catch (_) {}
@@ -489,7 +793,7 @@
   }
 
   // 开屏视频广告的字段参考奶思模块所用脚本 https://github.com/fmz200/wool_scripts/blob/main/Scripts/myBlockAds.js
-  if (/^https:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.cloudvideo\.video\.query(?:[\/?]|$)/.test(url)) {
+  if (/^https:\/\/guide-acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?\/gw\/mtop\.taobao\.cloudvideo\.video\.query(?:[\/?]|$)/.test(url)) {
     if (processSingleJson(root => {
       if (Array.isArray(root?.ret) && !root.ret.some(code => typeof code === "string" && code.startsWith("SUCCESS"))) return false;
       const data = root?.data;
@@ -500,15 +804,85 @@
     return $done({});
   }
 
-  if (lowerUrl.includes("mtop.taobao.wireless.home.awesome.recommend")) {
-    try {
-      const root = JSON.parse(rawBody);
-      if (root && root.data && root.data.containers && typeof root.data.containers === "object") {
+  if (isBadge) {
+    if (processSingleJson(root => {
+      const data = root?.data;
+      let changed = false;
+      if (data && typeof data === "object") {
+        var isVideoTab = data.bottomTabType === "video" || data.displayVideoIcon === "true";
+        if (isVideoTab) {
+          changed = true;
+          delete data.topRight;
+          delete data.picUrl;
+          delete data.iconStreams;
+          data.displayVideoIcon = "false";
+          data.liveAnimation = "false";
+          data.live = "false";
+        }
+      }
+      return changed;
+    })) return;
+    return $done({});
+  }
+
+  function purifyHomeCollections(root) {
+    if (root && root.data && root.data.containers && typeof root.data.containers === "object") {
+      let changed = false;
+      for (const ck in root.data.containers) {
+        const lck = ck.toLowerCase();
+        if (lck.includes("cart") || lck.includes("orderlist") || lck.includes("orderdetail") ||
+            lck.includes("pay_success") || lck.includes("collection") || lck.includes("my_taobao") ||
+            lck.includes("waitpay") || lck.includes("order")) {
+          const c = root.data.containers[ck];
+          if (c && c.base) {
+            c.base.sections = [];
+            if (c.base.pageParams) c.base.pageParams.isLastPage = "y";
+            changed = true;
+          }
+          if (c && c.delta) {
+            c.delta.sections = [];
+            changed = true;
+          }
+        }
+      }
+      return changed;
+    }
+    return false;
+  }
+
+  if (isHome || isMine) {
+    const handler = isMine ? purifyMineJson :
+      lowerUrl.includes("mtop.taobao.wireless.home.awesome.recommend") ? purifyHomeCollections : purifyHomeJson;
+    const clean = root => {
+      const changed = handler(root);
+      return trimGlobalSections(root) || changed;
+    };
+    if (rawBody.startsWith("id:") || rawBody.includes("\nevent:")) {
+      const response = handleSSEBody(rawBody, clean);
+      if (response) { finishBody(response); return; }
+    } else if (processSingleJson(clean)) return;
+    return $done({});
+  }
+
+  if (lowerUrl.includes("mtop.trade.query.bag") || lowerUrl.includes("mtop.trade.update.bag")) {
+    if (processSingleJson(purifyCartJson)) return;
+    $done({});
+    return;
+  }
+
+  if (lowerUrl.includes("mtop.relationrecommend.newfacerecommend.recommend")) {
+    if (rawBody.includes("recommend_orderlist") || rawBody.includes("recommend_orderdetail") ||
+        rawBody.includes("recommend_pay_success") || rawBody.includes("recommend_collection") ||
+        rawBody.includes("recommend_cart") || rawBody.includes("recommend_my_taobao") ||
+        rawBody.includes("recommend_waitpay") || rawBody.includes("recommend_order")) {
+      if (processSingleJson((root) => {
+        if (!root || !root.data || !root.data.containers || typeof root.data.containers !== "object") return false;
         let changed = false;
-        for (const ck in root.data.containers) {
+        for (const ck of Object.keys(root.data.containers)) {
           const lck = ck.toLowerCase();
-          if (lck.includes("cart") || lck.includes("orderlist") || lck.includes("orderdetail") ||
-              lck.includes("pay_success") || lck.includes("collection") || lck.includes("my_taobao") ||
+          if (lck.includes("orderlist") || lck.includes("orderdetail") ||
+              lck.includes("pay_success") || lck.includes("collection") ||
+              lck.includes("cart") || lck.includes("my_taobao") ||
               lck.includes("waitpay") || lck.includes("order")) {
             const c = root.data.containers[ck];
             if (c && c.base) {
@@ -522,22 +896,30 @@
             }
           }
         }
-        if (changed) {
-          $done({ body: JSON.stringify(root) });
-          return;
+        return changed;
+      })) return;
+    }
+    if (rawBody.includes("newdetail.taobao.com") || rawBody.includes("你可能喜欢")) {
+      if (processSingleJson((root) => {
+        let changed = rewriteNewDetailInNode(root, 0);
+        if (root && root.data && root.data.containers && typeof root.data.containers === "object") {
+          for (const ck in root.data.containers) {
+            const c = root.data.containers[ck];
+            if (!c) continue;
+            for (const br of ["base", "delta"]) {
+              if (c[br] && Array.isArray(c[br].sections)) {
+                const before = c[br].sections.length;
+                c[br].sections = c[br].sections.filter((sec) => {
+                  const t = collectText(sec, 600);
+                  return !(t.includes("你可能喜欢：") || t.includes("你可能喜欢:"));
+                });
+                if (c[br].sections.length !== before) changed = true;
+              }
+            }
+          }
         }
-      }
-    } catch (_) {}
-    $done({});
-    return;
-  }
-
-  if (lowerUrl.includes("mtop.taobao.wireless.home.") || lowerUrl.includes("newface.awesome") || lowerUrl.includes("newface.stream")) {
-    if (rawBody.startsWith("id:") || rawBody.includes("\nevent:") || rawBody.includes("\r\nevent:")) {
-      const out = handleSSEBody(rawBody, purifyHomeJson);
-      if (out) { $done({ body: out }); return; }
-    } else {
-      if (processSingleJson(purifyHomeJson)) return;
+        return changed;
+      })) return;
     }
     $done({});
     return;
@@ -587,6 +969,117 @@
     }
     $done({});
     return;
+  }
+
+  function purifyDetailStackData(stData) {
+    if (!stData || typeof stData !== "object") return false;
+    let changed = false;
+
+    if (stData.global && stData.global.data && typeof stData.global.data === "object") {
+      const gd = stData.global.data;
+      if ("detail3FloatView" in gd) {
+        delete gd.detail3FloatView;
+        changed = true;
+      }
+      if (gd.skuV3Data && typeof gd.skuV3Data === "object") {
+        const sv3 = gd.skuV3Data;
+        const sdata = sv3.data;
+        if (sdata && typeof sdata === "object") {
+          const removed = new Set();
+          for (const k of Object.keys(sdata)) {
+            const lk = k.toLowerCase();
+            const comp = sdata[k];
+            const tp = String((comp && comp.type) || "").toLowerCase();
+            if (lk === "skunewusp" || lk === "usp" || lk === "uspcard" || lk === "retrievebubble" ||
+                tp.includes("carousel_overlay") || tp.includes("newbuy_carousel") || tp.includes("close_retention_bubble")) {
+              delete sdata[k];
+              removed.add(k);
+              changed = true;
+            }
+          }
+          if (removed.size > 0 && sv3.hierarchy && sv3.hierarchy.structure) {
+            sv3.hierarchy.structure = stripStructureKeys(sv3.hierarchy.structure, removed);
+          }
+        }
+      }
+    }
+
+    if (stData.data && typeof stData.data === "object") {
+      const compMap = stData.data;
+      const gt = compMap.detail4GoodsTag;
+      if (gt && gt.fields && Array.isArray(gt.fields.tags)) {
+        const before = gt.fields.tags.length;
+        gt.fields.tags = gt.fields.tags.filter((el) => {
+          if (!el || typeof el !== "object") return true;
+          if (el.type === "itemAddCartPopulation") return false;
+          if (el.actionParams && el.actionParams.selectData && el.actionParams.selectData.exParams &&
+              el.actionParams.selectData.exParams.bizChannel === "DetailSP") return false;
+          return true;
+        });
+        if (gt.fields.tags.length !== before) changed = true;
+      }
+      const removed = new Set();
+      for (const k of Object.keys(compMap)) {
+        const lk = k.toLowerCase();
+        const comp = compMap[k];
+        const tp = String((comp && comp.type) || "").toLowerCase();
+        if (lk === "skunewusp" || lk === "detail3floatview" || tp.includes("carousel_overlay")) {
+          delete compMap[k];
+          removed.add(k);
+          changed = true;
+        }
+      }
+      if (removed.size > 0 && stData.hierarchy && stData.hierarchy.structure) {
+        stData.hierarchy.structure = stripStructureKeys(stData.hierarchy.structure, removed);
+      }
+    }
+
+    return changed;
+  }
+
+  function purifyDetailJson(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    let changed = false;
+    if (Array.isArray(root.data.apiStack)) {
+      for (let i = 0; i < root.data.apiStack.length; i++) {
+        const item = root.data.apiStack[i];
+        if (item && item.data && purifyDetailStackData(item.data)) changed = true;
+      }
+    }
+    if (purifyDetailStackData(root.data)) changed = true;
+    return changed;
+  }
+
+  function purifyNewBuyJson(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    let changed = false;
+    const d = root.data;
+    const compMap = (d.data && typeof d.data === "object") ? d.data : null;
+    if (compMap) {
+      const removed = new Set();
+      for (const k of Object.keys(compMap)) {
+        const lk = k.toLowerCase();
+        if (lk.startsWith("item_") || lk.startsWith("shop_") || lk.startsWith("submit") ||
+            lk.startsWith("payment") || lk.startsWith("address") || lk.startsWith("delivery") || lk.startsWith("sku")) continue;
+        const comp = compMap[k];
+        const tp = String((comp && comp.type) || "").toLowerCase();
+        if (lk === "uspcard" || lk === "usp" || lk === "skunewusp" || lk === "retrievebubble" ||
+            lk === "conditionsalecard" || lk.includes("conditionsalecard") ||
+            lk.includes("buyoneitemswindow") || lk.includes("buyonebusiness") ||
+            lk.includes("tiesale") || lk.includes("shunshoumai") ||
+            tp.includes("newbuy_carousel") || tp.includes("sku_v3_carousel_overlay") ||
+            tp.includes("close_retention_bubble") || tp.includes("tie_sale") || tp.includes("buyone") ||
+            tp.includes("usp") || tp.includes("retention")) {
+          delete compMap[k];
+          removed.add(k);
+          changed = true;
+        }
+      }
+      if (removed.size > 0 && d.hierarchy && d.hierarchy.structure) {
+        d.hierarchy.structure = stripStructureKeys(d.hierarchy.structure, removed);
+      }
+    }
+    return changed;
   }
 
   function cleanFlashBuySearch(obj, depth) {
@@ -676,8 +1169,122 @@
     return changed;
   }
 
+  function purifyMessagesJson(root) {
+    if (!root || !root.data || typeof root.data !== "object") return false;
+    let changed = false;
+    const d = root.data;
+    if (Array.isArray(d.model)) {
+      const before = d.model.length;
+      d.model = d.model.filter((m) => {
+        if (!m || typeof m !== "object") return true;
+        const name = String(m.name || "");
+        const desc = String(m.description || "");
+        const oriId = String(m.oriId || "");
+        const bt = String(m.bizType || "");
+        if (oriId === "1770349410617" || bt === "20441" || name.includes("AI购物助手") || name.includes("AI助手") || desc.includes("千问Agent")) {
+          return false;
+        }
+        return true;
+      });
+      if (d.model.length !== before) changed = true;
+    }
+    if (Array.isArray(d.dataProtocols)) {
+      const before = d.dataProtocols.length;
+      d.dataProtocols = d.dataProtocols.filter((p) => {
+        const txt = collectText(p, 600);
+        if (txt.includes("1770349410617") || txt.includes("20441") || txt.includes("AI购物助手") || txt.includes("AI助手")) {
+          return false;
+        }
+        return true;
+      });
+      if (d.dataProtocols.length !== before) changed = true;
+    }
+    if (d.serverStatus && typeof d.serverStatus.platformCrowdConfig === "string") {
+      try {
+        const cfg = JSON.parse(d.serverStatus.platformCrowdConfig);
+        if (cfg && Array.isArray(cfg.skeleton)) {
+          const before = cfg.skeleton.length;
+          cfg.skeleton = cfg.skeleton.filter((sk) => {
+            const t = collectText(sk, 400);
+            return !(t.includes("AI助手") || t.includes("AI购物助手") || t.includes("20441"));
+          });
+          if (cfg.skeleton.length !== before) {
+            d.serverStatus.platformCrowdConfig = JSON.stringify(cfg);
+            changed = true;
+          }
+        }
+      } catch (_) {}
+    }
+    return changed;
+  }
+
+  if (lowerUrl.includes("mtop.taobao.detail.data.get")) {
+    const hasDetailJunk = (s) =>
+      s.includes("detail3FloatView") ||
+      s.includes('"bizChannel":"DetailSP"') ||
+      s.includes('"type":"itemAddCartPopulation"') ||
+      s.includes("skuNewUsp") ||
+      s.includes("carousel_overlay") ||
+      s.includes("close_retention_bubble");
+    if (hasDetailJunk(rawBody)) {
+      if (rawBody.startsWith("id:") || rawBody.includes("\nevent:") || rawBody.includes("\r\nevent:")) {
+        const out = handleSSEBody(rawBody, purifyDetailJson, hasDetailJunk);
+        if (out) { $done({ body: out }); return; }
+      } else {
+        if (processSingleJson(purifyDetailJson)) return;
+      }
+    }
+    $done({});
+    return;
+  }
+
+  if (lowerUrl.includes("mtop.taobao.newbuy.data.adjust") ||
+      lowerUrl.includes("mtop.taobao.newbuy.data.build") ||
+      lowerUrl.includes("mtop.trade.order.build")) {
+    if (processSingleJson(purifyNewBuyJson)) return;
+    $done({});
+    return;
+  }
+
   if (lowerUrl.includes("waimai-guide.ele.me/gw/mtop.alsc.")) {
     if (processSingleJson(purifyFlashBuyJson)) return;
+    $done({});
+    return;
+  }
+
+  if (lowerUrl.includes("mtop.taobao.bentley.plugin.account.batch") ||
+      lowerUrl.includes("mtop.taobao.wireless.amp.imba.sync.rebase") ||
+      lowerUrl.includes("mtop.taobao.alimp.bentley.msg.deliver")) {
+    if (processSingleJson(purifyMessagesJson)) return;
+    $done({});
+    return;
+  }
+
+  if (lowerUrl.includes("mtop.taobao.shot.resources.load")) {
+    if (rawBody.includes("newAdvertisingSlot") || rawBody.includes("购物清单") || rawBody.includes("赢666元红包")) {
+      if (processSingleJson((root) => {
+        if (!root || !root.data || !root.data.value || typeof root.data.value !== "object") return false;
+        let changed = false;
+        for (const k of Object.keys(root.data.value)) {
+          const box = root.data.value[k];
+          if (!box || !Array.isArray(box.subContainerList)) continue;
+          for (let i = 0; i < box.subContainerList.length; i++) {
+            const sub = box.subContainerList[i];
+            if (!sub || !Array.isArray(sub.resourceList)) continue;
+            const before = sub.resourceList.length;
+            sub.resourceList = sub.resourceList.filter((r) => {
+              if (!r || typeof r !== "object") return true;
+              if (r.componentCode === "newAdvertisingSlot") return false;
+              const txt = collectText(r, 400);
+              if (txt.includes("购物清单") || txt.includes("赢666元红包")) return false;
+              return true;
+            });
+            if (sub.resourceList.length !== before) changed = true;
+          }
+        }
+        return changed;
+      })) return;
+    }
     $done({});
     return;
   }
