@@ -810,9 +810,9 @@ async function jdpurePrice(isCapture, productId) {
       #jdpure-price .jdpure-price-overview{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 9px}
       #jdpure-price .jdpure-price-overview strong{color:var(--accent);font-size:25px;font-variant-numeric:tabular-nums}
       #jdpure-price .jdpure-price-overview span{color:var(--muted);font-size:12px}
-      #jdpure-price .jdpure-price-scroll{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;
-        background:var(--subtle);-webkit-overflow-scrolling:touch}
-      #jdpure-price canvas{display:block;max-width:none}
+      #jdpure-price .jdpure-price-plot{margin-inline:-6px;border:1px solid var(--line);border-radius:12px;
+        overflow:hidden;background:var(--subtle)}
+      #jdpure-price canvas{display:block;width:100%;height:222px}
       #jdpure-price .jdpure-price-range{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:space-between;
         margin:6px 0 12px;font-size:11px;font-variant-numeric:tabular-nums}
       #jdpure-price table{width:100%;border-collapse:collapse;color:var(--ink);font-size:12px;text-align:left}
@@ -835,116 +835,123 @@ async function jdpurePrice(isCapture, productId) {
     const amount = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(featured.price);
     const overview = '<p class="jdpure-price-overview"><strong>¥' + amount + '</strong><span>' +
       (featured.current ? "当前到手价" : "最近记录 · " + last) + "</span></p>";
-    const caption = '<p class="jdpure-price-range"><span>' + (first === last ? first : first + " 至 " + last) +
-      '</span><span id="jdpure-price-scroll-hint" hidden>左右滑动查看日期</span></p>';
-    return overview + '<div class="jdpure-price-scroll" id="jdpure-price-scroll" tabindex="0" aria-label="历史价格时间轴">' +
+    const caption = '<p class="jdpure-price-range">' + (first === last ? first : first + " 至 " + last) + '</p>';
+    return overview + '<div class="jdpure-price-plot" id="jdpure-price-plot">' +
       '<canvas id="jdpure-price-chart" role="img" aria-label="慢慢买历史价格折线图"></canvas></div>' + caption +
       '<script>(' + renderChart.toString() + ')(' + data + ');</script>';
   }
 
   function renderChart(points) {
-    const scroller = document.getElementById("jdpure-price-scroll");
+    const plot = document.getElementById("jdpure-price-plot");
     const canvas = document.getElementById("jdpure-price-chart");
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    const day = 86400000;
-    const first = points[0][0];
-    const last = points[points.length - 1][0];
-    const span = last - first;
-    const viewport = scroller.clientWidth;
-    const width = Math.max(viewport, span ? Math.min(1200, 720 + Math.round(span / day)) : 280);
-    const height = 222;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.width = Math.round(width * pixelRatio);
-    canvas.height = Math.round(height * pixelRatio);
-    canvas.style.width = width + "px";
-    canvas.style.height = height + "px";
-    context.scale(pixelRatio, pixelRatio);
+    let previousWidth = 0;
+    function draw() {
+      const width = plot.clientWidth;
+      if (!width || width === previousWidth) return;
+      previousWidth = width;
+      const height = 222;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 3);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      context.scale(pixelRatio, pixelRatio);
 
-    const left = 62, right = width - 62, top = 20, bottom = height - 36;
-    const prices = points.map((point) => point[1]);
-    const minimum = Math.min(...prices);
-    const maximum = Math.max(...prices);
-    const spread = maximum - minimum || Math.max(maximum * 0.1, 1);
-    const increment = spread / 4;
-    const unit = Math.pow(10, Math.floor(Math.log10(increment)));
-    const step = [1, 2, 5, 10].find((scale) => scale * unit >= increment) * unit;
-    const low = Math.max(0, Math.floor((minimum - step * 0.45) / step) * step);
-    const high = Math.ceil((maximum + step * 0.45) / step) * step;
-    const toX = (time) => span ? left + (time - first) / span * (right - left) : (left + right) / 2;
-    const toY = (price) => bottom - (price - low) / (high - low) * (bottom - top);
-    const styles = getComputedStyle(document.getElementById("jdpure-price"));
-    const color = (name) => styles.getPropertyValue(name).trim();
-    const accent = color("--accent");
-    const label = color("--muted");
-    const priceLabel = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 2 });
-    context.font = '11px -apple-system, sans-serif';
-    context.strokeStyle = color("--line");
-    context.fillStyle = label;
-    context.textBaseline = "middle";
-    const tickCount = Math.round((high - low) / step);
-    for (let index = 0; index <= tickCount; index++) {
-      const value = low + index * step;
-      const y = toY(value);
-      context.beginPath();
-      context.moveTo(left, y);
-      context.lineTo(right, y);
-      context.stroke();
-      context.textAlign = "right";
-      context.fillText("¥" + priceLabel.format(value), left - 7, y);
-      context.textAlign = "left";
-      context.fillText("¥" + priceLabel.format(value), right + 7, y);
+      const day = 86400000;
+      const first = points[0][0];
+      const last = points[points.length - 1][0];
+      const span = last - first;
+      const prices = points.map((point) => point[1]);
+      const minimum = Math.min(...prices);
+      const maximum = Math.max(...prices);
+      const spread = maximum - minimum || Math.max(maximum * 0.1, 1);
+      const increment = spread / 4;
+      const unit = Math.pow(10, Math.floor(Math.log10(increment)));
+      const step = [1, 2, 5, 10].find((scale) => scale * unit >= increment) * unit;
+      const low = Math.max(0, Math.floor((minimum - step * 0.45) / step) * step);
+      const high = Math.ceil((maximum + step * 0.45) / step) * step;
+      const priceLabel = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 2 });
+      context.font = '11px -apple-system, sans-serif';
+      const tickCount = Math.round((high - low) / step);
+      const priceTicks = Array.from({ length: tickCount + 1 }, (_, index) => "¥" + priceLabel.format(low + index * step));
+      const labelWidth = Math.max(...priceTicks.map(text => context.measureText(text).width));
+      const dateWidth = context.measureText("0000-00-00").width;
+      const dateMargin = Math.ceil(dateWidth / 2) + 4;
+      const left = Math.max(dateMargin, Math.ceil(labelWidth) + 10), right = width - dateMargin;
+      const top = 20, bottom = height - 36;
+      const toX = (time) => span ? left + (time - first) / span * (right - left) : (left + right) / 2;
+      const toY = (price) => bottom - (price - low) / (high - low) * (bottom - top);
+      const styles = getComputedStyle(document.getElementById("jdpure-price"));
+      const color = (name) => styles.getPropertyValue(name).trim();
+      const accent = color("--accent");
+      const label = color("--muted");
+      context.strokeStyle = color("--line");
+      context.fillStyle = label;
+      context.textBaseline = "middle";
+      for (let index = 0; index <= tickCount; index++) {
+        const value = low + index * step;
+        const y = toY(value);
+        context.beginPath();
+        context.moveTo(left, y);
+        context.lineTo(right, y);
+        context.stroke();
+        context.textAlign = "right";
+        context.fillText(priceTicks[index], left - 6, y);
+      }
+
+      // 日期间隔按实际时间分布，首尾日期始终保留。
+      const intervals = span ? Math.min(Math.round(span / day), Math.max(1, Math.min(6, Math.floor((right - left) / (dateWidth + 12))))) : 0;
+      context.textAlign = "center";
+      for (let index = 0; index <= intervals; index++) {
+        const time = intervals ? first + Math.round(span / day * index / intervals) * day : first;
+        const x = toX(time);
+        context.beginPath();
+        context.moveTo(x, top);
+        context.lineTo(x, bottom);
+        context.stroke();
+        context.fillText(new Date(time).toISOString().slice(0, 10), x, bottom + 18);
+      }
+
+      const coords = points.map(([time, price]) => [toX(time), toY(price)]);
+      const drawLine = () => {
+        context.moveTo(coords[0][0], coords[0][1]);
+        for (const [x, y] of coords.slice(1)) context.lineTo(x, y);
+      };
+      if (coords.length > 1) {
+        const fill = context.createLinearGradient(0, top, 0, bottom);
+        fill.addColorStop(0, accent + "35");
+        fill.addColorStop(1, accent + "04");
+        context.beginPath();
+        drawLine();
+        context.lineTo(coords[coords.length - 1][0], bottom);
+        context.lineTo(coords[0][0], bottom);
+        context.closePath();
+        context.fillStyle = fill;
+        context.fill();
+        context.beginPath();
+        drawLine();
+        context.strokeStyle = accent;
+        context.lineWidth = 2.5;
+        context.lineJoin = "round";
+        context.stroke();
+      }
+      for (const [x, y] of coords) {
+        context.beginPath();
+        context.arc(x, y, 3.2, 0, Math.PI * 2);
+        context.fillStyle = color("--surface");
+        context.fill();
+        context.strokeStyle = accent;
+        context.lineWidth = 1.5;
+        context.stroke();
+      }
     }
 
-    // 日期间隔按实际时间分布，首尾日期始终保留。
-    const intervals = span ? Math.min(Math.round(span / day), Math.max(1, Math.floor((right - left) / 98))) : 0;
-    context.textAlign = "center";
-    for (let index = 0; index <= intervals; index++) {
-      const time = intervals ? first + Math.round(span / day * index / intervals) * day : first;
-      const x = toX(time);
-      context.beginPath();
-      context.moveTo(x, top);
-      context.lineTo(x, bottom);
-      context.stroke();
-      context.fillText(new Date(time).toISOString().slice(0, 10), x, bottom + 18);
-    }
-
-    const coords = points.map(([time, price]) => [toX(time), toY(price)]);
-    const drawLine = () => {
-      context.moveTo(coords[0][0], coords[0][1]);
-      for (const [x, y] of coords.slice(1)) context.lineTo(x, y);
-    };
-    if (coords.length > 1) {
-      const fill = context.createLinearGradient(0, top, 0, bottom);
-      fill.addColorStop(0, accent + "35");
-      fill.addColorStop(1, accent + "04");
-      context.beginPath();
-      drawLine();
-      context.lineTo(coords[coords.length - 1][0], bottom);
-      context.lineTo(coords[0][0], bottom);
-      context.closePath();
-      context.fillStyle = fill;
-      context.fill();
-      context.beginPath();
-      drawLine();
-      context.strokeStyle = accent;
-      context.lineWidth = 2.5;
-      context.lineJoin = "round";
-      context.stroke();
-    }
-    for (const [x, y] of coords) {
-      context.beginPath();
-      context.arc(x, y, 3.2, 0, Math.PI * 2);
-      context.fillStyle = color("--surface");
-      context.fill();
-      context.strokeStyle = accent;
-      context.lineWidth = 1.5;
-      context.stroke();
-    }
-    if (width > viewport) {
-      document.getElementById("jdpure-price-scroll-hint").hidden = false;
-      scroller.scrollLeft = scroller.scrollWidth - viewport;
+    draw();
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(draw).observe(plot);
+    } else {
+      window.addEventListener("resize", draw);
     }
   }
 
